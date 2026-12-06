@@ -2,6 +2,18 @@
 
 These are **real GitHub Actions artifacts**, not placeholder download buttons. They are development builds, not production-signed or store-published releases. You may need to sign in to GitHub to download the artifact ZIP, then extract it.
 
+## Latest Android update: teams, attachments and development MCP bridge
+
+Source `37e5441` adds native/Node lead-specialist orchestration, Android bottom navigation, a real native inset-layout test, chat attachment storage/context forwarding, a Connectors screen and a single-user bearer-authenticated MCP relay with outbound phone transport and approvals.
+
+- [Workspace checks and Android build/lint passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47634009218).
+- [11 Android 15 instrumentation tests passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47634008693), including native lead/worker HTTP loops, specialist review gating, attachment context, WebView UI launch/system insets and the previous storage/security tests.
+- 25 Node tests (including SDK MCP relay authentication/dispatch and provider-loop teams), 5 browser workflows, 4 Termux-runner tests, formatting/build/assets and production dependency audit passed. The model/provider responses used for orchestration tests are fixtures, not paid-account verification.
+- The MCP bridge is deployable source, **not** an already hosted one-click OAuth service. Live Claude authentication is unverified and bearer compatibility is account/client dependent. See CLAUDE-ANDROID-MCP.md.
+- **Not implemented:** YouTube/Instagram OAuth/publishing, web search/fetch tools, bundled Node/Python/Git or a general automation pipeline engine. See ANDROID-WORK-QUEUE.md for honest remaining status.
+
+The Android download below contains this update. **Desktop downloads are older pre-team builds**, not refreshed installers containing the new source features.
+
 ## New Android work: phone folders, assets and no-Termux shell
 
 The new Android implementation adds system folder-picker access via explicit-sync working copies, multiple-file import, binary-preserving project transport, read-only asset metadata and an in-app Android system-shell runner. It is still **not** the full Node/Python/Git/Linux harness; see ANDROID-RUNTIME-PLAN.md.
@@ -17,7 +29,7 @@ The new Android implementation adds system folder-picker access via explicit-syn
 | Windows  | [Unsigned desktop installer](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977513659) | Extract the ZIP and use the included installer; Windows may show an untrusted-publisher warning |
 | macOS    | [Desktop DMG](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977389125)                | Not notarized/trusted-signed; test only on an appropriate Mac                                   |
 | Linux    | [Desktop AppImage](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977433882)           | Extract and grant execute permission before launching; system runtime requirements may apply    |
-| Android  | [Debug APK](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47629734222/artifacts/15979670009)                  | Updated phone folders/assets/shell; debug-signed APK, not a production release                  |
+| Android  | [Debug APK](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47634009218/artifacts/15981047652)                  | Teams, attachments, mobile UI and dev MCP bridge; debug APK, not a production release           |
 
 The artifacts above expire **December 20, 2026** according to GitHub's retention metadata. For newer builds or expired links, open the workflows below and select a successful run. These are not permanent release URLs.
 
