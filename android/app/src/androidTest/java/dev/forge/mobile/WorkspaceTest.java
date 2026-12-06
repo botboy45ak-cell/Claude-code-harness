@@ -65,6 +65,7 @@ public final class WorkspaceTest {
   @Test
   public void testZipSlipIsRejectedAndPreviousProjectKept() throws Exception {
     File previous = workspace.root;
+    workspace.write("retained.txt", "previous project");
     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
     try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
       zip.putNextEntry(new ZipEntry("../escape.txt"));
@@ -74,8 +75,11 @@ public final class WorkspaceTest {
     try {
       workspace.importZip(new ByteArrayInputStream(buffer.toByteArray()));
       fail("ZIP traversal should fail");
-    } catch (J.ApiError expected) {
+    } catch (J.ApiError | ZipException expected) {
+      // Android 14+ may reject traversal in getNextEntry before our path check.
       assertEquals(previous, workspace.root);
+      assertFalse(new File(temporary, "escape.txt").exists());
+      assertEquals("previous project", workspace.read("retained.txt"));
     }
   }
 }
