@@ -17,8 +17,15 @@ public final class TestDocumentsProvider extends ContentProvider {
 
   @Override
   public boolean onCreate() {
-    root = new File(getContext().getCacheDir(), "test-documents");
-    return root.isDirectory() || root.mkdirs();
+    try {
+      root = new File(
+        getContext().getCacheDir(),
+        "test-documents"
+      ).getCanonicalFile();
+      return root.isDirectory() || root.mkdirs();
+    } catch (IOException error) {
+      return false;
+    }
   }
 
   private File file(String id) throws IOException {

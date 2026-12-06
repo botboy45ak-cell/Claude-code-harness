@@ -73,7 +73,8 @@ export default function PlatformCenter({
             <strong>Development builds, ready to try.</strong>
             <p>
               CI-built artifacts. Not production-signed; GitHub sign-in may be
-              required. Downloads expire December 20, 2026.
+              required. Choose a successful run, then its artifact. Downloads
+              are temporary.
             </p>
           </div>
           <a
@@ -86,11 +87,11 @@ export default function PlatformCenter({
           </a>
           <a
             className="button primary small"
-            href="https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626072728/artifacts/15977254367"
+            href="https://github.com/botboy45ak-cell/Claude-code-harness/actions/workflows/checks.yml"
             target="_blank"
             rel="noreferrer"
           >
-            Android debug APK <ArrowUpRight size={13} />
+            Android builds <ArrowUpRight size={13} />
           </a>
         </div>
         <div className="platform-overview">

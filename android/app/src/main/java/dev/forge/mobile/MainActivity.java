@@ -326,9 +326,16 @@ public final class MainActivity extends Activity {
               (flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0
             ) throw new IOException("Read access is required.");
             if ((flags & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
-              getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+              getContentResolver().takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                  Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+              );
             } else {
-              getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+              getContentResolver().takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+              );
             }
             new PhoneProjects(this).open(engine.workspace, uri);
             engine.rememberWorkspace();
