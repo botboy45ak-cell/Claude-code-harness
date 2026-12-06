@@ -716,6 +716,7 @@ function App() {
   const [showOutput, setShowOutput] = useState(false);
   const [previewProposal, setPreviewProposal] = useState(null);
   const [sidebar, setSidebar] = useState(true);
+  const [mobilePane, setMobilePane] = useState("code");
   const [instance, setInstance] = useState({ mode: "local" });
   const [taskHistory, setTaskHistory] = useState([]);
   const [git, setGit] = useState(null);
@@ -918,6 +919,7 @@ function App() {
     try {
       const data = await api(`/file?path=${encodeURIComponent(node.path)}`);
       if (sequence !== openSequence.current) return;
+      setMobilePane("code");
       setFile(node);
       setText(data.content);
       setOriginal(data.content);
@@ -1073,6 +1075,7 @@ function App() {
   };
   const enterEditor = () => {
     setPage("editor");
+    setMobilePane("code");
     if (!file && files.length) {
       const first =
         files.find((f) => f.name === "README.md") ||
@@ -1782,7 +1785,7 @@ function App() {
             </>
           )}
           {page === "editor" && (
-            <div className="ide-layout">
+            <div className={`ide-layout mobile-${mobilePane}`}>
               <div className="file-explorer">
                 <div className="explorer-title">
                   <span>EXPLORER</span>
@@ -2281,6 +2284,32 @@ function App() {
                   </p>
                 </div>
               </aside>
+              <nav
+                className="mobile-workspace-tabs"
+                aria-label="Workspace panels"
+              >
+                <button
+                  className={mobilePane === "files" ? "active" : ""}
+                  onClick={() => setMobilePane("files")}
+                >
+                  <Files size={16} />
+                  Files
+                </button>
+                <button
+                  className={mobilePane === "code" ? "active" : ""}
+                  onClick={() => setMobilePane("code")}
+                >
+                  <Code2 size={17} />
+                  Editor{dirty && <span className="dirty-dot" />}
+                </button>
+                <button
+                  className={mobilePane === "agent" ? "active" : ""}
+                  onClick={() => setMobilePane("agent")}
+                >
+                  <Sparkles size={16} />
+                  Agent{running && <span className="green-dot" />}
+                </button>
+              </nav>
             </div>
           )}
         </main>
@@ -2344,6 +2373,7 @@ function App() {
             ]);
             setPage("editor");
             setShowOutput(true);
+            setMobilePane("agent");
             log("Started explicitly approved command");
           }}
         />

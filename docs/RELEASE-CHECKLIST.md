@@ -15,7 +15,7 @@ This change implements significant cross-platform source and workflows. A source
 
 ## Must pass before distributing desktop installers
 
-- [ ] Build the installer workflow on Windows, macOS, and Linux.
+- [x] Build the installer workflow on Windows, macOS, and Linux (see BUILD-RESULTS.md).
 - [ ] Install/launch each target OS and architecture; check packaged backend resources.
 - [ ] Verify native folder selection and errors for folders outside the allowed parent.
 - [ ] Verify safeStorage success, denied keychain access, and Linux insecure-backend rejection.
@@ -28,7 +28,7 @@ This change implements significant cross-platform source and workflows. A source
 
 ## Must pass before distributing an Android APK
 
-- [ ] Gradle SDK build, Android lint, and instrumentation APK compilation.
+- [x] Gradle SDK build, Android lint, and instrumentation APK compilation (see BUILD-RESULTS.md).
 - [ ] Emulator instrumentation tests (workspace boundaries, ZIP slip, Keystore round trips).
 - [ ] Real-device tests on supported Android/WebView versions and hardware.
 - [ ] Keyboard, rotation, insets, back navigation, accessibility, and small-screen editing.
@@ -46,4 +46,4 @@ No full language server/debugger, bundled Android Node/Python/model runtime, And
 
 ## Honest verification record
 
-Use command output from your actual environment. Passing a mocked provider test does not verify an authenticated account. Passing a native-bridge browser simulation does not compile or execute Java. Creating GitHub workflow files does not mean the workflows ran. The current sandbox lacks the Android SDK/Gradle and target-OS signing environments, so those gates remain open until run elsewhere.
+Use command output from your actual environment. Passing a mocked provider test does not verify an authenticated account. Passing a native-bridge browser simulation does not compile or execute Java. Creating GitHub workflow files does not mean the workflows ran. The local sandbox lacks the Android SDK/Gradle and target-OS signing environments. SDK and unsigned packaging builds were subsequently run successfully in GitHub Actions; real-device/runtime/signing gates remain separate. See BUILD-RESULTS.md for actual evidence.

@@ -4564,3 +4564,273 @@ a {
     font-size: 10px;
   }
 }
+.build-download-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #ddd0ec;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #f1eaf8, #fbf8ff);
+  padding: 17px;
+  margin: 25px 0 16px;
+}
+.build-download-banner > div {
+  flex: 1;
+  min-width: 0;
+}
+.build-download-banner strong {
+  font-size: 11px;
+  font-weight: 550;
+  color: #8b6d9f;
+}
+.build-download-banner p {
+  font-size: 8px;
+  line-height: 1.9;
+  color: #ad94bf;
+  margin: 6px 0 0;
+  max-width: 440px;
+}
+.build-download-banner .button {
+  font-size: 8px;
+}
+@media (max-width: 1170px) {
+  .build-download-banner {
+    flex-wrap: wrap;
+    gap: 11px;
+  }
+  .build-download-banner > div {
+    min-width: 220px;
+  }
+  .build-download-banner > .button:nth-last-child(2) {
+    margin-left: auto;
+  }
+}
+@media (max-width: 600px) {
+  .build-download-banner {
+    padding: 14px;
+    gap: 10px;
+  }
+  .build-download-banner > div {
+    min-width: 0;
+    flex-basis: calc(100% - 52px);
+  }
+  .build-download-banner > div strong {
+    font-size: 10px;
+  }
+  .build-download-banner > .button:nth-last-child(2) {
+    margin-left: 0;
+  }
+  .build-download-banner .button {
+    font-size: 8px;
+    flex: 1;
+    padding: 8px;
+  }
+}
+.mobile-workspace-tabs {
+  display: none;
+}
+@media (max-width: 600px) {
+  .ide-layout {
+    display: block;
+    position: relative;
+  }
+  .ide-layout > .file-explorer,
+  .ide-layout > .editor-center,
+  .ide-layout > .agent-panel {
+    display: none;
+    width: 100%;
+    height: calc(100% - 45px);
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+  }
+  .ide-layout.mobile-files > .file-explorer,
+  .ide-layout.mobile-code > .editor-center,
+  .ide-layout.mobile-agent > .agent-panel {
+    display: flex;
+  }
+  .mobile-workspace-tabs {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 45px;
+    display: flex;
+    align-items: stretch;
+    border-top: 1px solid #e3d8ed;
+    background: #f8f4fc;
+    z-index: 2;
+  }
+  .mobile-workspace-tabs > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 1;
+    color: #b098bf;
+    font-size: 11px;
+    border-top: 2px solid transparent;
+  }
+  .mobile-workspace-tabs > button.active {
+    color: #8a65a3;
+    background: #f0e7f8;
+    border-top-color: #af8fc7;
+  }
+  .code-editor textarea {
+    font-size: 12px;
+    line-height: 23px;
+    padding-left: 8px;
+  }
+  .line-numbers {
+    font-size: 11px;
+    line-height: 23px;
+    width: 37px;
+    min-width: 37px;
+    padding-right: 8px;
+  }
+  .tree-node {
+    font-size: 12px;
+    height: 36px;
+    gap: 8px;
+  }
+  .tree-root {
+    font-size: 10px;
+  }
+  .file-search {
+    margin: 3px 12px 15px;
+    padding: 9px;
+    gap: 8px;
+  }
+  .file-search input {
+    font-size: 11px;
+  }
+  .explorer-title {
+    height: 46px;
+    padding: 0 13px;
+  }
+  .explorer-title > span {
+    font-size: 9px;
+  }
+  .explorer-title .icon-button {
+    padding: 7px;
+  }
+  .explorer-title .icon-button:last-child {
+    display: flex;
+  }
+  .editor-tabs {
+    height: 39px;
+  }
+  .editor-tab > button:first-child {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .editor-breadcrumb {
+    height: 42px;
+    font-size: 10px;
+    padding: 0 12px;
+  }
+  .editor-file-actions .button {
+    font-size: 9px;
+    padding: 7px;
+    gap: 5px;
+  }
+  .editor-breadcrumb > .editor-file-actions > .text-button {
+    display: flex;
+  }
+  .workspace-tools-bar {
+    padding: 10px 12px;
+    gap: 15px;
+  }
+  .workspace-tools-bar button {
+    font-size: 9px;
+    gap: 5px;
+  }
+  .workspace-tools-bar button svg {
+    width: 12px;
+  }
+  .agent-header {
+    height: 46px;
+    padding: 0 16px;
+  }
+  .agent-header strong {
+    font-size: 12px;
+  }
+  .agent-messages {
+    padding: 0 17px;
+  }
+  .agent-welcome {
+    display: block;
+    padding-top: 28px;
+  }
+  .agent-spark {
+    width: 43px;
+    height: 43px;
+    margin-bottom: 18px;
+  }
+  .agent-welcome h3 {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+  .agent-welcome > p {
+    font-size: 12px;
+    line-height: 1.8;
+    margin-bottom: 20px;
+  }
+  .suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .suggestions > button {
+    font-size: 11px;
+    padding: 11px;
+  }
+  .suggestions > button:last-child {
+    display: flex;
+  }
+  .suggestions > button > svg {
+    display: block;
+  }
+  .agent-safety {
+    display: flex;
+    font-size: 9px;
+  }
+  .message-author {
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+  .message-content {
+    font-size: 12px;
+    line-height: 1.9;
+  }
+  .agent-compose {
+    padding: 10px 12px 9px;
+  }
+  .compose-box {
+    display: block;
+  }
+  .compose-box textarea {
+    height: 80px;
+    font-size: 12px;
+    padding: 11px;
+  }
+  .compose-actions {
+    justify-content: space-between;
+    padding: 0 9px 8px;
+  }
+  .compose-actions > span {
+    display: flex;
+    font-size: 9px;
+  }
+  .model-picker {
+    margin-top: 7px;
+  }
+  .model-picker select {
+    font-size: 11px;
+  }
+  .compose-disclaimer {
+    display: block;
+    font-size: 8px;
+    margin: 7px 0 0;
+  }
+}

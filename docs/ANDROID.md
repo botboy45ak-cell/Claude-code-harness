@@ -13,7 +13,7 @@ Implemented source paths:
 - `AgentService`: foreground task notification, no automatic restart/retry, timeout/interruption handling.
 - `TermuxRunner` / `TermuxResultReceiver`: optional approved snapshot execution and reviewed change import.
 
-**Status:** source and Gradle/test setup are included. The current development sandbox has no Android SDK/Gradle toolchain, so no APK or emulator/device test result is claimed here.
+**Status:** the debug APK and instrumentation APK compile, and Android lint passes in GitHub Actions. See BUILD-RESULTS.md for the exact run/artifact and emulator-verification status. The local coding sandbox has no Android SDK, and physical-device behavior still needs validation.
 
 ## Build and install
 

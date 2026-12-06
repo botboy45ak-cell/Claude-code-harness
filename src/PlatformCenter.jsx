@@ -9,6 +9,7 @@ import {
   Terminal,
   HardDrive,
   Package,
+  Download,
   ShieldCheck,
   Copy,
   ArrowRight,
@@ -64,6 +65,34 @@ export default function PlatformCenter({
           Choose where your files and tools live. No mandatory Forge cloud
           account.
         </p>
+        <div className="build-download-banner">
+          <span className="platform-overview-icon">
+            <Download size={21} />
+          </span>
+          <div>
+            <strong>Development builds, ready to try.</strong>
+            <p>
+              CI-built artifacts. Not production-signed; GitHub sign-in may be
+              required. Downloads expire December 20, 2026.
+            </p>
+          </div>
+          <a
+            className="button secondary small"
+            href="https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47625905440"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Desktop builds <ArrowUpRight size={13} />
+          </a>
+          <a
+            className="button primary small"
+            href="https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626072728/artifacts/15977254367"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Android debug APK <ArrowUpRight size={13} />
+          </a>
+        </div>
         <div className="platform-overview">
           <span className="platform-overview-icon">
             {runtime === "android" ? (

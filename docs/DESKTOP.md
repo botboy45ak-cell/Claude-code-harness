@@ -11,7 +11,7 @@ npm run desktop:pack
 npm run desktop:dist
 ```
 
-Targets: Windows NSIS installer, macOS DMG, Linux AppImage. Outputs go to ignored `release/desktop/`. The manual GitHub installer workflow builds target-OS artifacts without publishing releases. No installer has been built or signed in the current sandbox.
+Targets: Windows NSIS installer, macOS DMG, Linux AppImage. Outputs go to ignored `release/desktop/`. The manual GitHub installer workflow builds target-OS artifacts without publishing releases. Unsigned installer builds have passed on all three CI target OSes; see BUILD-RESULTS.md. Installation/runtime testing and production signing remain separate release gates.
 
 A packaged application includes Electron's Node runtime, server code, frontend assets, and production dependencies. Node does not have to be installed separately by the end user. Installed coding CLIs and local model services are still separate requirements.
 

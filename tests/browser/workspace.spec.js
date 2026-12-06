@@ -130,6 +130,18 @@ test("responsive onboarding has no horizontal overflow and all paths open", asyn
     path: ".playwright/editor-mobile.png",
     fullPage: true,
   });
+  const panels = page.getByRole("navigation", { name: "Workspace panels" });
+  await panels.getByRole("button", { name: "Agent" }).click();
+  await expect(
+    page.getByRole("textbox", { name: /Edit README.md/ }),
+  ).toBeHidden();
+  await expect(page.getByTitle("Send task")).toBeVisible();
+  await panels.getByRole("button", { name: "Files" }).click();
+  await expect(page.getByTitle("New file")).toBeVisible();
+  await panels.getByRole("button", { name: "Editor" }).click();
+  await expect(
+    page.getByRole("textbox", { name: /Edit README.md/ }),
+  ).toBeVisible();
 });
 
 test("platform center, command approvals, checkpoints and palette are usable", async ({

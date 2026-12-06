@@ -6,15 +6,15 @@ Forge is an independent project, not an official Claude or Antigravity product. 
 
 ## Choose your runtime
 
-| Runtime             | Implementation                                                                                                                              | Validation status                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Browser / Node host | Local files, API tool loops, MCP server, CLI adapters, checkpoints, approved commands                                                       | Node and browser tests run in this workspace                                                                     |
-| Desktop             | Electron client, bundled local Node runtime, folder picker, OS-keychain-backed optional vault, HTTPS remote-host switch                     | Source and installer workflows provided; target-OS installer testing still required                              |
-| Android             | Java on-device backend, app-private files, API agent loop, foreground service, Keystore vault, ZIP import/export, optional Termux snapshots | Source, Gradle configuration, and instrumentation tests provided; APK build and device validation still required |
+| Runtime             | Implementation                                                                                                                              | Validation status                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Browser / Node host | Local files, API tool loops, MCP server, CLI adapters, checkpoints, approved commands                                                       | Node and browser tests run in this workspace                                                      |
+| Desktop             | Electron client, bundled local Node runtime, folder picker, OS-keychain-backed optional vault, HTTPS remote-host switch                     | Windows/macOS/Linux installer builds passed in CI; installation/runtime validation still required |
+| Android             | Java on-device backend, app-private files, API agent loop, foreground service, Keystore vault, ZIP import/export, optional Termux snapshots | Debug APK and instrumentation APK compiled; lint passed in CI; device validation still required   |
 
 **Android is not a remote-only companion.** Its Java backend implements file tools and model requests on the phone. It does not depend on the Node server or desktop. Termux is optional for commands; editing and API-backed tasks do not need it. No desktop CLI or offline inference engine is bundled into the APK.
 
-No downloadable signed release is published by this change. The app's **Apps & devices** page shows build instructions, not fake installer links.
+**[Download the CI-built development artifacts](docs/BUILD-RESULTS.md)** for Windows, macOS, Linux, and Android. No production-signed release is published. These artifacts expire under GitHub retention and still require runtime/device validation.
 
 ## Run the browser workspace
 
@@ -54,7 +54,7 @@ npm run android:assets
 gradle -p android assembleDebug
 ```
 
-The GitHub workflows build Android debug artifacts and can build unsigned desktop installers after these files are pushed and the workflows are run. They have not been run merely by creating this source. Production signing credentials are intentionally not stored here.
+GitHub Actions has successfully built the Android debug APK and the three desktop installers. See BUILD-RESULTS.md for exact runs and source commits; the artifact download links are temporary. Production signing credentials are intentionally not stored here.
 
 ## Intelligence connections
 
