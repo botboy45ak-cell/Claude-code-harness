@@ -278,6 +278,19 @@ final class ForgeEngine {
         400,
         "Task must contain 1–32,000 characters."
       );
+      JSONArray attachmentIds = new ChatAttachments(
+        context,
+        workspace
+      ).validate(body.optJSONArray("attachments"));
+      JSONArray roster =
+        body.optJSONObject("team") != null &&
+        body.getJSONObject("team").optBoolean("enabled")
+          ? AgentTeam.roster(
+              connections,
+              connection,
+              body.getJSONObject("team")
+            )
+          : null;
       JSONObject job = newJob(
         prompt,
         connection.getString("provider"),
@@ -289,6 +302,12 @@ final class ForgeEngine {
           ? new JSONArray()
           : body.getJSONArray("history")
       );
+      job.put("attachments", attachmentIds);
+      if (roster != null) {
+        job.put("team", roster);
+        job.put("teamEvents", new JSONArray());
+      }
+      saveJobs();
       startService(job.getString("id"), false);
       return job;
     }
@@ -325,6 +344,10 @@ final class ForgeEngine {
         method.equals("POST")
       ) {
         idle();
+        if (job.optBoolean("reviewOnly")) throw new J.ApiError(
+          403,
+          "Specialist suggestions require lead review. Ask the lead to propose the final content in a new reviewed task."
+        );
         if (
           !job.getString("root").equals(workspace.root.getPath())
         ) throw new J.ApiError(
@@ -621,7 +644,11 @@ final class ForgeEngine {
     JSONObject job,
     String text
   ) throws Exception {
-    job.put("output", job.optString("output") + text + "\n");
+    String combined = job.optString("output") + text + "\n";
+    job.put(
+      "output",
+      combined.substring(0, Math.min(combined.length(), 240000))
+    );
   }
 
   private synchronized void activity(
@@ -631,12 +658,13 @@ final class ForgeEngine {
     job.put("activity", text);
   }
 
-  private synchronized String tool(
+  private String tool(
     String name,
     JSONObject args,
     JSONObject job
   ) throws Exception {
     check(job.getString("id"));
+    if (name.equals("delegate_task")) return delegate(args, job);
     if (name.equals("list_files")) return workspace.list().toString();
     if (name.equals("read_file")) return workspace.read(args.getString("path"));
     if (name.equals("propose_file")) {
@@ -660,7 +688,9 @@ final class ForgeEngine {
       JSONObject p = proposals.getJSONObject(i);
       if (
         p.getString("path").equals(path) &&
-        p.getString("status").equals("pending")
+        p
+          .getString("status")
+          .equals(job.optBoolean("reviewOnly") ? "suggestion" : "pending")
       ) {
         p.put("content", content);
         saveJobs();
@@ -678,7 +708,7 @@ final class ForgeEngine {
         "content",
         content,
         "status",
-        "pending"
+        job.optBoolean("reviewOnly") ? "suggestion" : "pending"
       )
     );
     saveJobs();
@@ -689,154 +719,7 @@ final class ForgeEngine {
     if (job == null) return;
     try {
       JSONObject connection = connections.get(job.getString("provider"));
-      boolean anthropic = job.getString("provider").equals("anthropic");
-      JSONArray messages = new JSONArray();
-      if (!anthropic) messages.put(J.obj("role", "system", "content", SYSTEM));
-      JSONArray history = job.optJSONArray("history");
-      if (history != null) for (
-        int i = Math.max(0, history.length() - 12);
-        i < history.length();
-        i++
-      ) {
-        JSONObject m = history.getJSONObject(i);
-        if (
-          Arrays.asList("user", "assistant").contains(m.optString("role"))
-        ) messages.put(
-          J.obj(
-            "role",
-            m.getString("role"),
-            "content",
-            m
-              .optString("content")
-              .substring(0, Math.min(m.optString("content").length(), 16000))
-          )
-        );
-      }
-      messages.put(J.obj("role", "user", "content", job.getString("prompt")));
-      JSONArray definitions = new JSONArray(TOOLS),
-        tools = new JSONArray();
-      for (int i = 0; i < definitions.length(); i++) {
-        JSONObject d = definitions.getJSONObject(i);
-        tools.put(
-          anthropic
-            ? J.obj(
-                "name",
-                d.getString("name"),
-                "description",
-                d.getString("description"),
-                "input_schema",
-                d.getJSONObject("parameters")
-              )
-            : J.obj("type", "function", "function", d)
-        );
-      }
-      boolean finished = false;
-      for (int turn = 0; turn < 12; turn++) {
-        check(id);
-        activity(job, "Working on-device · step " + (turn + 1));
-        JSONObject request = J.obj(
-          "model",
-          connection.getString("model"),
-          "messages",
-          messages,
-          "max_tokens",
-          8192,
-          "tools",
-          tools
-        );
-        if (anthropic) request.put("system", SYSTEM);
-        JSONObject response = fetch(connection, request, id, anthropic);
-        check(id);
-        if (anthropic) {
-          JSONArray blocks = response.getJSONArray("content"),
-            results = new JSONArray();
-          messages.put(J.obj("role", "assistant", "content", blocks));
-          for (int i = 0; i < blocks.length(); i++) {
-            JSONObject block = blocks.getJSONObject(i);
-            if (block.optString("type").equals("text")) output(
-              job,
-              block.getString("text")
-            );
-            if (block.optString("type").equals("tool_use")) {
-              String result;
-              boolean error = false;
-              try {
-                activity(job, block.getString("name"));
-                result = tool(
-                  block.getString("name"),
-                  block.getJSONObject("input"),
-                  job
-                );
-              } catch (Exception e) {
-                result = e.getMessage();
-                error = true;
-              }
-              results.put(
-                J.obj(
-                  "type",
-                  "tool_result",
-                  "tool_use_id",
-                  block.getString("id"),
-                  "content",
-                  limit(result),
-                  "is_error",
-                  error
-                )
-              );
-            }
-          }
-          if (results.length() == 0) {
-            finished = true;
-            break;
-          }
-          messages.put(J.obj("role", "user", "content", results));
-        } else {
-          JSONObject message = response
-            .getJSONArray("choices")
-            .getJSONObject(0)
-            .getJSONObject("message");
-          messages.put(message);
-          if (!message.isNull("content")) output(
-            job,
-            message.optString("content")
-          );
-          JSONArray calls = message.optJSONArray("tool_calls");
-          if (calls == null || calls.length() == 0) {
-            finished = true;
-            break;
-          }
-          for (int i = 0; i < calls.length(); i++) {
-            JSONObject call = calls.getJSONObject(i),
-              function = call.getJSONObject("function");
-            String result;
-            try {
-              activity(job, function.getString("name"));
-              result = tool(
-                function.getString("name"),
-                new JSONObject(function.getString("arguments")),
-                job
-              );
-            } catch (Exception e) {
-              result = "Tool error: " + e.getMessage();
-            }
-            messages.put(
-              J.obj(
-                "role",
-                "tool",
-                "tool_call_id",
-                call.getString("id"),
-                "content",
-                limit(result)
-              )
-            );
-          }
-        }
-      }
-      check(id);
-      if (!finished) output(
-        job,
-        "Stopped at the 12-step limit. Review the proposals before continuing."
-      );
+      modelLoop(connection, job, job.optBoolean("reviewOnly"));
       synchronized (this) {
         connection.put("verifiedAt", Instant.now().toString());
         saveConnections();
@@ -863,6 +746,294 @@ final class ForgeEngine {
         try {
           saveJobs();
         } catch (Exception ignored) {}
+      }
+    }
+  }
+
+  private void modelLoop(
+    JSONObject connection,
+    JSONObject job,
+    boolean specialist
+  ) throws Exception {
+    String id = job.getString("id");
+    boolean anthropic = connection.optString("provider").equals("anthropic");
+    String systemPrompt =
+      SYSTEM +
+      (specialist
+        ? "\nYou are a specialist reporting to a lead. Inspect files and suggest complete file contents. You cannot delegate, run commands or save files. Report evidence and uncertainty."
+        : job.has("team")
+          ? AgentTeam.instructions(job.getJSONArray("team"))
+          : "");
+    JSONArray messages = new JSONArray();
+    if (!anthropic) messages.put(
+      J.obj("role", "system", "content", systemPrompt)
+    );
+    JSONArray history = job.optJSONArray("history");
+    if (history != null) for (
+      int i = Math.max(0, history.length() - 12);
+      i < history.length();
+      i++
+    ) {
+      JSONObject m = history.getJSONObject(i);
+      if (
+        Arrays.asList("user", "assistant").contains(m.optString("role"))
+      ) messages.put(
+        J.obj(
+          "role",
+          m.getString("role"),
+          "content",
+          m
+            .optString("content")
+            .substring(0, Math.min(m.optString("content").length(), 16000))
+        )
+      );
+    }
+    messages.put(
+      J.obj(
+        "role",
+        "user",
+        "content",
+        new ChatAttachments(context, workspace).content(
+          job.getString("prompt"),
+          job.optJSONArray("attachments"),
+          anthropic
+        )
+      )
+    );
+    JSONArray definitions = new JSONArray(TOOLS),
+      tools = new JSONArray();
+    if (!specialist && job.has("team")) definitions.put(
+      AgentTeam.toolDefinition()
+    );
+    for (int i = 0; i < definitions.length(); i++) {
+      JSONObject d = definitions.getJSONObject(i);
+      tools.put(
+        anthropic
+          ? J.obj(
+              "name",
+              d.getString("name"),
+              "description",
+              d.getString("description"),
+              "input_schema",
+              d.getJSONObject("parameters")
+            )
+          : J.obj("type", "function", "function", d)
+      );
+    }
+    boolean finished = false;
+    for (int turn = 0; turn < (specialist ? 6 : 12); turn++) {
+      check(id);
+      activity(job, "Working on-device · step " + (turn + 1));
+      JSONObject request = J.obj(
+        "model",
+        connection.getString("model"),
+        "messages",
+        messages,
+        "max_tokens",
+        8192,
+        "tools",
+        tools
+      );
+      if (anthropic) request.put("system", systemPrompt);
+      JSONObject response = fetch(connection, request, id, anthropic);
+      check(id);
+      if (anthropic) {
+        JSONArray blocks = response.getJSONArray("content"),
+          results = new JSONArray();
+        messages.put(J.obj("role", "assistant", "content", blocks));
+        for (int i = 0; i < blocks.length(); i++) {
+          JSONObject block = blocks.getJSONObject(i);
+          if (block.optString("type").equals("text")) output(
+            job,
+            block.getString("text")
+          );
+          if (block.optString("type").equals("tool_use")) {
+            String result;
+            boolean error = false;
+            try {
+              activity(job, block.getString("name"));
+              result = tool(
+                block.getString("name"),
+                block.getJSONObject("input"),
+                job
+              );
+            } catch (Exception e) {
+              result = e.getMessage();
+              error = true;
+            }
+            results.put(
+              J.obj(
+                "type",
+                "tool_result",
+                "tool_use_id",
+                block.getString("id"),
+                "content",
+                limit(result),
+                "is_error",
+                error
+              )
+            );
+          }
+        }
+        if (results.length() == 0) {
+          finished = true;
+          break;
+        }
+        messages.put(J.obj("role", "user", "content", results));
+      } else {
+        JSONObject message = response
+          .getJSONArray("choices")
+          .getJSONObject(0)
+          .getJSONObject("message");
+        messages.put(message);
+        if (!message.isNull("content")) output(
+          job,
+          message.optString("content")
+        );
+        JSONArray calls = message.optJSONArray("tool_calls");
+        if (calls == null || calls.length() == 0) {
+          finished = true;
+          break;
+        }
+        for (int i = 0; i < calls.length(); i++) {
+          JSONObject call = calls.getJSONObject(i),
+            function = call.getJSONObject("function");
+          String result;
+          try {
+            activity(job, function.getString("name"));
+            result = tool(
+              function.getString("name"),
+              new JSONObject(function.getString("arguments")),
+              job
+            );
+          } catch (Exception e) {
+            result = "Tool error: " + e.getMessage();
+          }
+          messages.put(
+            J.obj(
+              "role",
+              "tool",
+              "tool_call_id",
+              call.getString("id"),
+              "content",
+              limit(result)
+            )
+          );
+        }
+      }
+    }
+    check(id);
+    if (!finished) output(
+      job,
+      "Stopped at the 12-step limit. Review the proposals before continuing."
+    );
+  }
+
+  private String delegate(JSONObject args, JSONObject job) throws Exception {
+    check(job.getString("id"));
+    if (!job.has("team")) throw new IOException("Specialists cannot delegate.");
+    JSONArray events = job.getJSONArray("teamEvents");
+    if (events.length() >= 4) throw new IOException(
+      "Delegation budget exhausted (4). Finish review."
+    );
+    JSONObject member = null;
+    JSONArray roster = job.getJSONArray("team");
+    for (int i = 0; i < roster.length(); i++) if (
+      roster.getJSONObject(i).getString("id").equals(args.optString("member"))
+    ) member = roster.getJSONObject(i);
+    String task = args.optString("task");
+    if (
+      member == null || task.trim().isEmpty() || task.length() > 12000
+    ) throw new IOException(
+      "Choose an available specialist and a task under 12,000 characters."
+    );
+    JSONObject connection = connections.get(member.getString("connection"));
+    if (connection == null) throw new IOException(
+      "Specialist connection unavailable."
+    );
+    JSONObject event = J.obj(
+      "member",
+      member.getString("id"),
+      "role",
+      member.getString("role"),
+      "task",
+      task,
+      "status",
+      "running",
+      "started",
+      AgentTeam.now()
+    );
+    synchronized (this) {
+      events.put(event);
+      saveJobs();
+    }
+    JSONObject child = J.obj(
+      "attachments",
+      job.optJSONArray("attachments"),
+      "id",
+      job.getString("id"),
+      "root",
+      job.getString("root"),
+      "provider",
+      connection.getString("id"),
+      "prompt",
+      "Lead assignment: " +
+        task +
+        "\nRole: " +
+        member.getString("role") +
+        "\nProject goal: " +
+        job
+          .getString("prompt")
+          .substring(0, Math.min(12000, job.getString("prompt").length())),
+      "output",
+      "",
+      "proposals",
+      new JSONArray()
+    );
+    try {
+      modelLoop(connection, child, true);
+      check(job.getString("id"));
+      JSONArray suggestions = new JSONArray(),
+        proposals = child.getJSONArray("proposals");
+      for (int i = 0; i < proposals.length(); i++) suggestions.put(
+        J.obj(
+          "path",
+          proposals.getJSONObject(i).getString("path"),
+          "content",
+          proposals.getJSONObject(i).getString("content")
+        )
+      );
+      String report = child.optString("output");
+      String result = J.obj(
+        "report",
+        report.substring(0, Math.min(report.length(), 18000)),
+        "suggestions",
+        suggestions
+      ).toString();
+      if (result.length() > 55000) throw new IOException(
+        "Specialist result too large. Assign a smaller task."
+      );
+      synchronized (this) {
+        event.put("status", "complete");
+        event.put(
+          "summary",
+          report.substring(0, Math.min(report.length(), 2000))
+        );
+      }
+      return result;
+    } catch (Exception error) {
+      synchronized (this) {
+        event.put(
+          "status",
+          cancelled.contains(job.getString("id")) ? "cancelled" : "error"
+        );
+        event.put("error", error.getMessage());
+      }
+      throw error;
+    } finally {
+      synchronized (this) {
+        event.put("finished", AgentTeam.now());
+        saveJobs();
       }
     }
   }

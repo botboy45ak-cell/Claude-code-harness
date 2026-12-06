@@ -14,6 +14,7 @@ import {
 } from "./workspace.mjs";
 import { catalog, checkCli, runApi, runCli } from "./providers.mjs";
 import { Storage, serializeJob, recoverJob } from "./storage.mjs";
+import { runTeam, teamRoster } from "./team.mjs";
 import { runCommand } from "./execution.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -148,6 +149,8 @@ const publicJob = (job) => ({
   created: job.created,
   kind: job.kind,
   exitCode: job.exitCode,
+  team: job.team,
+  teamEvents: job.teamEvents,
 });
 function busy() {
   return [...jobs.values()].some((j) => j.status === "running");
@@ -323,6 +326,8 @@ app.post("/api/jobs", async (req, res) => {
     signal: controller.signal,
     controller,
   };
+  if (req.body.team?.enabled === true)
+    job.team = teamRoster(connections, connection, req.body.team.members || []);
   // Bound private task history; no provider keys are included.
   if (jobs.size >= 30) {
     const old = [...jobs.values()].find(
@@ -347,9 +352,11 @@ app.post("/api/jobs", async (req, res) => {
     : [];
   Promise.resolve()
     .then(() =>
-      connection.kind === "cli"
-        ? runCli(connection, job)
-        : runApi(connection, job, history),
+      job.team
+        ? runTeam(connection, connections, job, history)
+        : connection.kind === "cli"
+          ? runCli(connection, job)
+          : runApi(connection, job, history),
     )
     .then(async () => {
       if (["api", "local"].includes(connection.kind)) {

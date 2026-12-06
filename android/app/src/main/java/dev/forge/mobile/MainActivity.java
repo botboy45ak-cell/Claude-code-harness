@@ -16,6 +16,7 @@ import org.json.*;
 public final class MainActivity extends Activity {
 
   private WebView web;
+  private String attachmentProject;
   private final ExecutorService io = Executors.newSingleThreadExecutor();
   private static final String ORIGIN = "https://appassets.androidplatform.net";
 
@@ -107,7 +108,9 @@ public final class MainActivity extends Activity {
         }
       }
     );
-    if (Build.VERSION.SDK_INT >= 30) web.setOnApplyWindowInsetsListener(
+    android.widget.FrameLayout container = new android.widget.FrameLayout(this);
+    container.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+    if (Build.VERSION.SDK_INT >= 30) container.setOnApplyWindowInsetsListener(
       (view, insets) -> {
         android.graphics.Insets safe = insets.getInsets(
           android.view.WindowInsets.Type.systemBars() |
@@ -117,8 +120,9 @@ public final class MainActivity extends Activity {
         return insets;
       }
     );
-    else web.setFitsSystemWindows(true);
-    setContentView(web);
+    else container.setFitsSystemWindows(true);
+    setContentView(container);
+    container.requestApplyInsets();
     web.loadUrl(ORIGIN + "/index.html");
     if (
       Build.VERSION.SDK_INT >= 33 &&
@@ -171,6 +175,85 @@ public final class MainActivity extends Activity {
         try {
           JSONObject body = new JSONObject(raw);
           ForgeEngine engine = ForgeEngine.get(MainActivity.this);
+          if (path.equals("/api/attachments") && method.equals("GET")) {
+            synchronized (engine) {
+              respond(
+                id,
+                200,
+                new ChatAttachments(MainActivity.this, engine.workspace).list()
+              );
+            }
+            return;
+          }
+          if (path.startsWith("/api/attachments/") && method.equals("DELETE")) {
+            synchronized (engine) {
+              if (engine.busy()) throw new J.ApiError(
+                409,
+                "Stop the active task first."
+              );
+              new ChatAttachments(MainActivity.this, engine.workspace).remove(
+                path.substring("/api/attachments/".length())
+              );
+              respond(id, 200, J.obj("ok", true));
+            }
+            return;
+          }
+          if (path.equals("/api/attachments/pick") && method.equals("POST")) {
+            synchronized (engine) {
+              if (engine.busy()) throw new J.ApiError(
+                409,
+                "Stop the active task first."
+              );
+              attachmentProject = engine.workspace.root.getCanonicalPath();
+            }
+            runOnUiThread(() ->
+              startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                  .setType("*/*")
+                  .addCategory(Intent.CATEGORY_OPENABLE)
+                  .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                105
+              )
+            );
+            respond(id, 200, J.obj("pending", true));
+            return;
+          }
+          if (path.equals("/api/relay/config")) {
+            RelayBridge bridge = new RelayBridge(MainActivity.this);
+            synchronized (engine) {
+              if (method.equals("GET")) respond(id, 200, bridge.status());
+              else if (method.equals("DELETE")) {
+                bridge.disconnect();
+                respond(id, 200, J.obj("configured", false, "running", false));
+              } else if (method.equals("POST")) respond(
+                id,
+                200,
+                bridge.configure(body, engine)
+              );
+              else throw new J.ApiError(405, "Method not allowed.");
+            }
+            return;
+          }
+          if (path.equals("/api/relay/requests") && method.equals("GET")) {
+            respond(id, 200, new RelayBridge(MainActivity.this).approvals());
+            return;
+          }
+          if (
+            path.startsWith("/api/relay/requests/") && method.equals("POST")
+          ) {
+            synchronized (engine) {
+              respond(
+                id,
+                200,
+                new RelayBridge(MainActivity.this).decide(
+                  path.substring("/api/relay/requests/".length()),
+                  body,
+                  engine
+                )
+              );
+            }
+            return;
+          }
           if (path.equals("/api/commands") && method.equals("POST")) {
             respond(
               id,
@@ -317,7 +400,46 @@ public final class MainActivity extends Activity {
           if (engine.busy()) throw new Exception(
             "A task started while the picker was open. Stop it and retry."
           );
-          if (request == 104) {
+          if (request == 105) {
+            if (
+              attachmentProject == null ||
+              !attachmentProject.equals(
+                engine.workspace.root.getCanonicalPath()
+              )
+            ) throw new IOException(
+              "Project changed while choosing attachments. Choose the files again."
+            );
+            ChatAttachments attachments = new ChatAttachments(
+              this,
+              engine.workspace
+            );
+            java.util.List<Uri> selected = new java.util.ArrayList<>();
+            if (data.getClipData() != null) {
+              if (data.getClipData().getItemCount() > 8) throw new IOException(
+                "Choose at most 8 files at once."
+              );
+              for (
+                int i = 0;
+                i < data.getClipData().getItemCount();
+                i++
+              ) selected.add(data.getClipData().getItemAt(i).getUri());
+            } else selected.add(uri);
+            try {
+              for (Uri attachment : selected) attachments.add(attachment);
+            } finally {
+              runOnUiThread(() -> {
+                if (web != null) web.evaluateJavascript(
+                  "window.dispatchEvent(new Event('forge:attachments'))",
+                  null
+                );
+              });
+            }
+            deviceResult(
+              "Attachments added to this project's library. Select the files to include in your next message.",
+              false
+            );
+            return;
+          } else if (request == 104) {
             int flags =
               data.getFlags() &
               (Intent.FLAG_GRANT_READ_URI_PERMISSION |

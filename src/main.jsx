@@ -60,6 +60,9 @@ import {
 import "./styles.css";
 import { api, copyText, platform } from "./transport";
 import PlatformCenter from "./PlatformCenter";
+import { TeamControls, TeamTimeline } from "./AgentTeam";
+import ConnectorCenter from "./ConnectorCenter";
+import ChatAttachments from "./ChatAttachments";
 import {
   CommandDialog,
   RemoteDialog,
@@ -717,6 +720,9 @@ function App() {
   const [previewProposal, setPreviewProposal] = useState(null);
   const [sidebar, setSidebar] = useState(true);
   const [mobilePane, setMobilePane] = useState("code");
+  const [teamEnabled, setTeamEnabled] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
   const [instance, setInstance] = useState({ mode: "local" });
   const [taskHistory, setTaskHistory] = useState([]);
   const [git, setGit] = useState(null);
@@ -785,6 +791,7 @@ function App() {
   useEffect(() => {
     start();
     const changed = () => {
+      setAttachments([]);
       setFile(null);
       setTabs([]);
       setText("");
@@ -799,6 +806,15 @@ function App() {
       window.removeEventListener("forge:device-result", deviceResult);
     };
   }, []);
+  useEffect(() => {
+    if (boot?.runtime !== "android") return;
+    const timer = setInterval(() => {
+      api("/jobs")
+        .then(setTaskHistory)
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [boot?.runtime]);
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => setToast(""), 6000);
@@ -1040,12 +1056,15 @@ function App() {
           connection: active,
           prompt,
           approveExternal,
+          team: { enabled: teamEnabled, members: teamMembers },
+          attachments,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
         },
       });
       setMessages((prev) => [...prev, { role: "user", content: prompt }]);
       setJob(data);
       setPrompt("");
+      setAttachments([]);
       setModal(null);
       log(`Started task with ${selected.name}`);
     } catch (error) {
@@ -1204,7 +1223,9 @@ function App() {
       </div>
     );
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${boot?.runtime === "android" ? "android-shell" : ""}`}
+    >
       <header className="topbar">
         <a
           className="brand"
@@ -1554,6 +1575,12 @@ function App() {
                 </button>
               </footer>
             </>
+          )}
+          {page === "connectors" && (
+            <ConnectorCenter
+              notify={notify}
+              onModels={() => setPage("connections")}
+            />
           )}
           {page === "platforms" && (
             <PlatformCenter
@@ -2240,9 +2267,26 @@ function App() {
                       <div className="activity-indicator">{job.activity}</div>
                     </div>
                   )}
+                  <TeamTimeline job={job} />
                   <div ref={messagesEnd} />
                 </div>
                 <div className="agent-compose">
+                  <ChatAttachments
+                    selected={attachments}
+                    onChange={setAttachments}
+                    disabled={running}
+                    notify={notify}
+                  />
+
+                  <TeamControls
+                    enabled={teamEnabled}
+                    onChange={setTeamEnabled}
+                    connections={connections}
+                    lead={selected}
+                    members={teamMembers}
+                    onMembers={setTeamMembers}
+                    disabled={running}
+                  />
                   <div className="compose-box">
                     <textarea
                       aria-label="Task for your agent"
@@ -2362,6 +2406,48 @@ function App() {
           )}
         </main>
       </div>
+      {boot?.runtime === "android" && (
+        <nav className="android-navigation" aria-label="Main navigation">
+          <button
+            className={
+              page === "editor" && mobilePane === "agent" ? "active" : ""
+            }
+            onClick={() => {
+              setPage("editor");
+              setMobilePane("agent");
+            }}
+          >
+            <MessageCircle size={20} />
+            Chat
+          </button>
+          <button
+            className={
+              page === "editor" && mobilePane !== "agent" ? "active" : ""
+            }
+            onClick={() => {
+              setPage("editor");
+              setMobilePane("files");
+            }}
+          >
+            <Files size={20} />
+            Workspace
+          </button>
+          <button
+            className={page === "activity" ? "active" : ""}
+            onClick={() => setPage("activity")}
+          >
+            <History size={20} />
+            Activity
+          </button>
+          <button
+            className={page === "connectors" ? "active" : ""}
+            onClick={() => setPage("connectors")}
+          >
+            <Plug size={20} />
+            Connectors
+          </button>
+        </nav>
+      )}
       <footer className="statusbar">
         <div>
           <span>

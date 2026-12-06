@@ -16,7 +16,8 @@
     "android:assets": "npm run build && node scripts/android-assets.mjs",
     "test:termux": "python3 -m unittest discover -s tests -p '*_test.py'",
     "format": "prettier --write \"src/**/*.{jsx,js,css}\" \"server/**/*.mjs\" \"desktop/**/*.{mjs,cjs}\" \"scripts/*.mjs\" \"tests/**/*.{mjs,js}\" \"*.{json,js,html,md}\" \"docs/*.md\" \".github/workflows/*.yml\"",
-    "format:check": "prettier --check \"src/**/*.{jsx,js,css}\" \"server/**/*.mjs\" \"desktop/**/*.{mjs,cjs}\" \"scripts/*.mjs\" \"tests/**/*.{mjs,js}\" \"*.{json,js,html,md}\" \"docs/*.md\" \".github/workflows/*.yml\""
+    "format:check": "prettier --check \"src/**/*.{jsx,js,css}\" \"server/**/*.mjs\" \"desktop/**/*.{mjs,cjs}\" \"scripts/*.mjs\" \"tests/**/*.{mjs,js}\" \"*.{json,js,html,md}\" \"docs/*.md\" \".github/workflows/*.yml\"",
+    "relay": "node server/relay.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",
