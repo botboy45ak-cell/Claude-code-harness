@@ -63,19 +63,22 @@
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "desktop/icons/icon.ico"
     },
     "mac": {
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "icon": "desktop/icons/icon.icns"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
-      "category": "Development"
+      "category": "Development",
+      "icon": "desktop/icons/icon.png"
     },
     "nsis": {
       "oneClick": false,

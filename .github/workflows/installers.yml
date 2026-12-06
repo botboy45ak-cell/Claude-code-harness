@@ -1,5 +1,10 @@
 name: Build installers (manual, unsigned)
 on:
+  push:
+    paths:
+      - "desktop/**"
+      - "package*.json"
+      - ".github/workflows/installers.yml"
   workflow_dispatch:
     inputs:
       android_device_tests:
@@ -18,14 +23,14 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
           cache: npm
       - run: npm ci
       - run: npm run desktop:dist -- --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: forge-desktop-${{ matrix.os }}-unsigned
           path: |
@@ -40,17 +45,16 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: "8.11.1"
       - run: npm ci
