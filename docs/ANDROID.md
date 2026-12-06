@@ -11,6 +11,8 @@ Implemented source paths:
 - `ForgeEngine`: provider configuration, OpenAI-compatible/Anthropic tool loops, staged proposals, persistent jobs, conflict checks, checkpoint restore.
 - `CredentialVault`: Android Keystore AES-GCM encryption for explicitly remembered keys.
 - `AgentService`: foreground task notification, no automatic restart/retry, timeout/interruption handling.
+- `PhoneProjects`: persisted phone-folder links, binary-preserving working copies and explicit conflict-checked sync.
+- `NativeCommandRunner`: in-app Android shell with reviewed text diffs.
 - `TermuxRunner` / `TermuxResultReceiver`: optional approved snapshot execution and reviewed change import.
 
 **Status:** the debug APK and instrumentation APK compile, and Android lint passes in GitHub Actions. See BUILD-RESULTS.md for the exact runs/artifact. Three native instrumentation tests passed on an Android 15 emulator. The local coding sandbox has no Android SDK, and physical-device behavior still needs validation.
@@ -39,11 +41,11 @@ The `Checks` workflow builds a debug APK artifact once these changes are pushed 
 
 1. Open Forge; allow task notifications if you want visible foreground progress.
 2. Add an API connection and select a valid tool-capable model. Remembering a key is optional and uses Keystore encryption.
-3. Open the on-device `welcome` project, create files, or import a ZIP through **Device tools**.
+3. Open the on-device `welcome` project, or use **Device tools → Open phone folder** / **Import files** / **Import project ZIP**. A phone folder uses an explicit-sync working copy, not a live mount.
 4. Send a task. Inspect returned proposals and approve each file change.
 5. Export your project regularly. Uninstalling Forge removes its private files and Keystore credentials.
 
-ZIP imports create a new project instead of merging over an existing project. They reject traversal/protected paths and enforce entry, file-size, and aggregate-size limits. Exports omit credential paths, dependencies/build folders, symlinks, and `.git`. Import/export uses Android's document picker: no all-files storage permission is requested.
+ZIP imports create a new project instead of merging over an existing project. They reject traversal/protected paths and enforce entry, file-size, and aggregate-size limits. Exports omit credential paths, dependencies/build folders, symlinks, and `.git`; raw asset bytes are preserved. Import/export uses Android's document picker: no all-files storage permission is requested.
 
 ## Optional Termux execution
 
@@ -75,7 +77,7 @@ The two apps have separate storage identities. Forge does not pass model keys to
 
 - Android 8.0+ is the minimum; a recent Android System WebView is required.
 - Foreground services improve visibility, not guaranteed endless background execution. Vendor battery settings and OS limits can interrupt work. Reopen and inspect saved tasks; work is never silently retried.
-- No Node/Python/Android SDK/Docker is embedded in the APK. Termux-supported tools are optional, separately installed.
+- The built-in Android shell needs no Termux. No Node/Python/Android SDK/Docker is embedded in the APK; additional Termux-supported tools remain optional and separately installed.
 - No bundled offline model. The local-endpoint option only connects to an already running, separately compatible loopback model service. Desktop Ollama installation is not promised to work on Android.
 - Android's standalone runtime does not run the Node stdio MCP server or provide a remote MCP client yet. Manual Claude handoff is available; the regular Claude app is not used as a free hidden model API.
 - ZIP text-project workflows are bounded; this is not a replacement for a full desktop build environment.
