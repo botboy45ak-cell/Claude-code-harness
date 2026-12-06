@@ -1,12 +1,26 @@
 # Android expansion queue
 
-Status: **planned**, not implemented by this document. The current Android APK still offers manual Claude handoff, not a working Claude remote-MCP connector. The user's screenshots confirm that gap. Adding a connection card must not be presented as a live integration.
+Status: **partially implemented, not complete**. Source now includes native lead/specialist teams, a simpler Android layout with inset handling, chat attachments, a Connectors screen, and a single-user bearer-authenticated phone MCP bridge. It does not include a deployed one-click OAuth service or working YouTube/Instagram publishing adapters. Manual Claude handoff remains a separate fallback, never evidence of an MCP connection.
+
+## Current delivery status
+
+| Area                    | Actual status                                                                                                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent teams             | Implemented in Node/Android provider loops; bounded, sequential delegation and lead review. See AGENT-TEAMS.md. Regular Claude can request approved API specialist tasks through the bridge; real client deployment is not verified.                                                 |
+| Android UI              | Bottom navigation, readable controls, dedicated Connectors area and native inset container implemented; emulator launch/inset test added. Full accessibility/device polish remains.                                                                                                  |
+| Connector foundation    | Single-user phone pairing, encrypted device token, scoped project pinning, explicit command approvals and revocation implemented. Social OAuth/account lifecycle is not implemented.                                                                                                 |
+| Claude MCP              | Deployable Streamable HTTP relay + outbound Android foreground bridge + approval queue implemented/tested at protocol level. Operator HTTPS deployment is required. Bearer-only authentication may not be supported by every Claude client/account; hosted OAuth remains unfinished. |
+| Chat attachments        | Native multi-select/private storage implemented. Valid text is extracted; supported-size images are forwarded to vision models and PDFs to Anthropic document models. Audio/video/office files are metadata-only; universal parsing is not claimed.                                  |
+| Web search/fetch        | Not implemented.                                                                                                                                                                                                                                                                     |
+| Packaged toolchains/Git | Not implemented. Android system shell is not the requested full runtime.                                                                                                                                                                                                             |
+| Automation pipelines    | Not implemented. Team delegation is not a general scheduling/pipeline engine.                                                                                                                                                                                                        |
+| YouTube/Instagram       | Not implemented/not connected. UI explicitly states this; no fake OAuth success or publishing claims.                                                                                                                                                                                |
 
 ## Requested direction
 
 A simple Android-first agent workspace: chat with mixed-format attachments, project files, real tools/runtime installation without requiring Termux, web search/fetch, repository workflows, automation pipelines, and a dedicated connectors area. Connect the regular Claude Android app through official remote MCP, not credential extraction or UI automation. Add authorized YouTube/Instagram management and publishing connectors.
 
-## Ordered work
+## Full acceptance queue (remaining requirements still apply)
 
 | Order | Work                                    | Acceptance / dependency                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -28,4 +42,4 @@ Meta's Instagram platform supports professional-account integrations with publis
 
 The proposed architecture is Forge connector adapters -> official platform APIs, optionally exposed as narrowly scoped MCP tools for Claude. MCP does not grant account permissions by itself. No password/cookie scraping, hidden UI tapping, bypass of platform reviews or limits, or automatic publishing merely because a model suggests it.
 
-No cloud service has been deployed, external developer project registered, social account connected or video uploaded by creating this queue. Production credentials must never be committed or requested in chat; authorization should happen through the platform's login/consent flow.
+No cloud service has been deployed, external developer project registered, social account connected or video uploaded. Production credentials must never be committed or requested in chat; authorization should happen through the platform's login/consent flow.

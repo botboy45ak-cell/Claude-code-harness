@@ -145,3 +145,39 @@ test("delegation budgets, failures and cancellation stay visible to the lead", a
   assert.equal(workerCalls, 4);
   assert(job.teamEvents.every((e) => e.status === "error"));
 });
+
+test("cancelled teams do not spend a specialist call", async () => {
+  const c = { id: "a", name: "A", kind: "local" },
+    all = new Map([["a", c]]),
+    controller = new AbortController();
+  const job = {
+    prompt: "test",
+    root: "/tmp",
+    proposals: [],
+    signal: controller.signal,
+    team: teamRoster(all, c),
+  };
+  let spent = 0;
+  controller.abort();
+  await runTeam(
+    c,
+    all,
+    job,
+    [],
+    async (connection, child, history, options) => {
+      if (!options.tools) {
+        spent++;
+        return;
+      }
+      await assert.rejects(
+        () =>
+          options.callTool("delegate_task", {
+            member: "specialist-1",
+            task: "work",
+          }),
+        (error) => error.name === "AbortError",
+      );
+    },
+  );
+  assert.equal(spent, 0);
+});

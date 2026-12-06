@@ -217,6 +217,12 @@ final class RelayBridge {
         error.getMessage() == null ? "Phone tool failed" : error.getMessage()
       );
     }
+    if (
+      response.toString().getBytes(StandardCharsets.UTF_8).length > 900000
+    ) response = J.obj(
+      "error",
+      "Phone result exceeds the relay response limit. Request a smaller file or specialist task."
+    );
     // Never repeat a delivered tool on a result-network failure.
     request(value, "/device/result/" + id, response);
   }

@@ -35,6 +35,10 @@ Changing projects does not silently grant access to a new folder: tool requests 
 
 Tools are dispatched once, bounded and time-limited. If a result is lost, the relay reports a timeout; it never automatically repeats side effects. Inspect phone history before retrying. Pending transport requests are memory-only and are lost on relay restart. Phone task history and command approvals persist. Outstanding commands are not auto-approved after a restart.
 
+## Optional specialist delegation
+
+Pairing includes a separate opt-in to let Claude start up to four API/local specialist tasks with your configured provider accounts. `list_agents` reports only connections authorized at pairing; `delegate_agent` starts a review-only task and `task_status` returns its result. The lead must review suggestions and use `propose_file` for final content; direct application of specialist suggestions is blocked. This consumes your configured model credits, not free inference from the Claude subscription. See AGENT-TEAMS.md.
+
 ## Operational limits
 
 Android foreground execution is not perpetual; network/battery/vendor restrictions and Android data-sync time limits can stop the bridge. Keep the phone reachable, inspect notification/status and explicitly re-pair to restart after a stop. No automatic boot restart, tunnel installation, cloud deployment, multi-user authorization, account identity service or billing is included. Avoid sharing a single-user deployment.

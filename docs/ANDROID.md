@@ -113,3 +113,11 @@ Execution requires approving the exact command. It has a two-minute limit and bo
 This removes Termux as a requirement for basic commands. It does **not** bundle Node/npm, Python/pip, Git, compilers, a package manager, a Linux distribution, Docker, or desktop Claude Code. Those are still outstanding work, not hidden behind a misleading "complete harness" label. See ANDROID-RUNTIME-PLAN.md for that gap.
 
 Tests added cover mixed binary ZIP round trips, strict UTF-8 handling, document names, actual system-shell execution with staged changes, and SAF provider sync/conflicts. Consult BUILD-RESULTS.md/current CI before assuming the new tests or APK have passed. Native picker/grant persistence and actual provider behavior still need device tests.
+
+## Chat attachments, teams and connector bridge
+
+Chat now offers a private multi-file attachment library, separately scoped per project (up to 30 stored files, 100 MB/file and 250 MB aggregate). Select up to eight per task. Valid UTF-8 under 200 KB is extracted. Supported image MIME types up to 2 MB are forwarded as vision inputs; PDFs up to 5 MB are forwarded as Anthropic document inputs. Total forwarded media is bounded. The chosen model/provider must support the content or it may reject the request. Audio/video/office and other unsupported extraction formats are **metadata-only**, not secretly converted or understood.
+
+Attachment files are not included in project ZIP export and remain in app-private storage; uninstalling removes them. Original phone files selected for copying are not deleted. Remove unused attachments from the library yourself. Model-forwarded contents leave the phone for the configured provider; team mode can forward them to specialists too.
+
+Team mode is described in AGENT-TEAMS.md. The new **Connectors** page configures a development phone MCP bridge; see CLAUDE-ANDROID-MCP.md. This requires deployed HTTPS infrastructure and compatible bearer authentication. Google/Instagram OAuth, live social publishing, web-search/fetch tools, packaged runtimes and general automation pipelines are still unfinished, not hidden behind a connected badge.

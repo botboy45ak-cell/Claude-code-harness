@@ -16,6 +16,12 @@ Forge is an independent project, not an official Claude or Antigravity product. 
 
 **[Download the CI-built development artifacts](docs/BUILD-RESULTS.md)** for Windows, macOS, Linux, and Android. No production-signed release is published. These artifacts expire under GitHub retention and still require runtime/device validation.
 
+## Agent teams and Android connectors
+
+Team mode lets the selected API/local model act as the lead and delegate to up to two configured specialists. Worker suggestions remain isolated until the lead stages its reviewed result. See [AGENT-TEAMS.md](docs/AGENT-TEAMS.md) for budgets, costs and the distinction between an Anthropic API lead and the regular Claude app.
+
+The Android update adds bottom navigation, native inset handling, chat attachments, a Connectors area and a [deployable single-user MCP bridge](docs/CLAUDE-ANDROID-MCP.md). It is bearer-authenticated, not a hosted one-click OAuth service. **YouTube/Instagram publishing, web tools, bundled Node/Python/Git and general automation pipelines are not implemented.** The [queue status](docs/ANDROID-WORK-QUEUE.md) records the unfinished work; these are not represented as connected or complete.
+
 ## Run the browser workspace
 
 Requires **Node.js 22.12+** and npm.
