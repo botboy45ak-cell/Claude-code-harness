@@ -29,7 +29,7 @@ This change implements significant cross-platform source and workflows. A source
 ## Must pass before distributing an Android APK
 
 - [x] Gradle SDK build, Android lint, and instrumentation APK compilation (see BUILD-RESULTS.md).
-- [ ] Emulator instrumentation tests (workspace boundaries, ZIP slip, Keystore round trips).
+- [x] Android 15 emulator instrumentation tests (workspace boundaries, ZIP slip, Keystore round trips); see BUILD-RESULTS.md.
 - [ ] Real-device tests on supported Android/WebView versions and hardware.
 - [ ] Keyboard, rotation, insets, back navigation, accessibility, and small-screen editing.
 - [ ] Notification denial, force-stop, battery restrictions, foreground-service timeout/interruption.

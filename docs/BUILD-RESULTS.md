@@ -6,20 +6,24 @@ These are **real GitHub Actions artifacts**, not placeholder download buttons. T
 
 | Platform | Build artifact                                                                                                                      | Notes                                                                                           |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Windows  | [Unsigned desktop installer](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47625905440/artifacts/15977642031) | Extract the ZIP and use the included installer; Windows may show an untrusted-publisher warning |
-| macOS    | [Desktop DMG](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47625905440/artifacts/15977850783)                | Not notarized/trusted-signed; test only on an appropriate Mac                                   |
-| Linux    | [Desktop AppImage](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47625905440/artifacts/15977876246)           | Extract and grant execute permission before launching; system runtime requirements may apply    |
-| Android  | [Debug APK](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626072728/artifacts/15977254367)                  | Development-signed/debuggable APK, not a Play Store or production release                       |
+| Windows  | [Unsigned desktop installer](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977513659) | Extract the ZIP and use the included installer; Windows may show an untrusted-publisher warning |
+| macOS    | [Desktop DMG](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977389125)                | Not notarized/trusted-signed; test only on an appropriate Mac                                   |
+| Linux    | [Desktop AppImage](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329/artifacts/15977433882)           | Extract and grant execute permission before launching; system runtime requirements may apply    |
+| Android  | [Debug APK](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626937896/artifacts/15977973270)                  | Development-signed/debuggable APK, not a Play Store or production release                       |
 
 The artifacts above expire **December 20, 2026** according to GitHub's retention metadata. For newer builds or expired links, open the workflows below and select a successful run. These are not permanent release URLs.
 
 ## Verification evidence
 
-- [Desktop installer build — all three OS jobs passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47625905440), source commit `6678d3e`.
-- [Workspace checks and Android SDK build/lint — passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626072728), source commit `3e15216`.
-- [Android emulator verification attempt](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626235704) — check the run for its final status. Real physical-device validation is still required.
+- [Desktop installer jobs — all three OS jobs passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47627175329), source commit `1b331b8`.
+- [Workspace checks and Android SDK build/lint — passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626937896), source commit `1b331b8`.
+- [Android 15 emulator instrumentation — all three native tests passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47626928696), source commit `605574d`. Covers file boundaries, Keystore encryption, and ZIP traversal rejection with project preservation. Real physical-device validation is still required.
+
+A repeat emulator job in the newer desktop-artifact run `47627175329` did **not** reach tests: Maven Central returned HTTP 429 (dependency-download rate limiting). That makes the overall combined workflow red even though all three desktop packaging jobs succeeded and uploaded artifacts. The earlier native test pass above remains the recorded result; it is not a claim that the newer emulator attempt passed.
 
 Local verification also passed: 19 Node tests, 5 browser workflows against the production build, 4 Python tests for the actual Termux runner, formatting, frontend build/Android asset staging, and a clean production dependency audit. Moderate development-only packaging-tool advisories remain documented in the release checklist.
+
+The sandbox could read artifact metadata but could not download the binary ZIP from GitHub’s artifact storage host because of network restrictions. Use the GitHub links above in your browser; this document does not claim the binaries were locally launched or inspected.
 
 ## Before using real projects
 

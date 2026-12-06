@@ -6,11 +6,11 @@ Forge is an independent project, not an official Claude or Antigravity product. 
 
 ## Choose your runtime
 
-| Runtime             | Implementation                                                                                                                              | Validation status                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Browser / Node host | Local files, API tool loops, MCP server, CLI adapters, checkpoints, approved commands                                                       | Node and browser tests run in this workspace                                                      |
-| Desktop             | Electron client, bundled local Node runtime, folder picker, OS-keychain-backed optional vault, HTTPS remote-host switch                     | Windows/macOS/Linux installer builds passed in CI; installation/runtime validation still required |
-| Android             | Java on-device backend, app-private files, API agent loop, foreground service, Keystore vault, ZIP import/export, optional Termux snapshots | Debug APK and instrumentation APK compiled; lint passed in CI; device validation still required   |
+| Runtime             | Implementation                                                                                                                              | Validation status                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Browser / Node host | Local files, API tool loops, MCP server, CLI adapters, checkpoints, approved commands                                                       | Node and browser tests run in this workspace                                                            |
+| Desktop             | Electron client, bundled local Node runtime, folder picker, OS-keychain-backed optional vault, HTTPS remote-host switch                     | Windows/macOS/Linux installer builds passed in CI; installation/runtime validation still required       |
+| Android             | Java on-device backend, app-private files, API agent loop, foreground service, Keystore vault, ZIP import/export, optional Termux snapshots | Debug APK/lint and 3 Android 15 native emulator tests passed; physical-device validation still required |
 
 **Android is not a remote-only companion.** Its Java backend implements file tools and model requests on the phone. It does not depend on the Node server or desktop. Termux is optional for commands; editing and API-backed tasks do not need it. No desktop CLI or offline inference engine is bundled into the APK.
 
