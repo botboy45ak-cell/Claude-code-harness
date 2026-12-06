@@ -1,12 +1,11 @@
 name: Build installers (manual, unsigned)
 on:
-  push:
-    paths:
-      - "desktop/**"
-      - "package*.json"
-      - ".github/workflows/installers.yml"
   workflow_dispatch:
     inputs:
+      desktop_builds:
+        description: Build unsigned desktop installers on all three OSes
+        type: boolean
+        default: true
       android_device_tests:
         description: Run Android emulator instrumentation tests
         type: boolean
@@ -15,6 +14,7 @@ permissions:
   contents: read
 jobs:
   desktop:
+    if: ${{ inputs.desktop_builds }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,4 +68,4 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: gradle -p android connectedDebugAndroidTest
+          script: bash scripts/ci-device-tests.sh
