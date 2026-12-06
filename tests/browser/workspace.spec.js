@@ -207,6 +207,7 @@ test("platform center, command approvals, checkpoints and palette are usable", a
 test("Android UI uses the native bridge without a Node server API", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const apiRequests = [];
   page.on("request", (req) => {
     if (new URL(req.url()).pathname.startsWith("/api/"))
@@ -221,7 +222,15 @@ test("Android UI uses the native bridge without a Node server API", async ({
             workspace: "/data/user/0/dev.forge.mobile/files/projects/welcome",
             name: "welcome",
             allowedRoot: "/data/user/0/dev.forge.mobile/files/projects",
-            connections: [],
+            connections: [
+              {
+                id: "ollama",
+                provider: "ollama",
+                name: "Local model",
+                kind: "local",
+                model: "test",
+              },
+            ],
             platform: "android",
             runtime: "android",
             capabilities: {
@@ -231,6 +240,13 @@ test("Android UI uses the native bridge without a Node server API", async ({
               termux: true,
             },
           };
+        else if (
+          route === "/api/attachments" ||
+          route === "/api/relay/requests"
+        )
+          body = [];
+        else if (route === "/api/relay/config")
+          body = { configured: false, running: false };
         else if (route === "/api/device/status")
           body = { linked: true, uri: "content://test/tree/project" };
         else if (route.startsWith("/api/device/") && method === "POST")
@@ -256,9 +272,10 @@ test("Android UI uses the native bridge without a Node server API", async ({
     };
   });
   await page.goto("/");
-  await expect(page.locator(".topbar-center")).toContainText(
-    "On-device workspace",
-  );
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toBeVisible();
+  await expect(page.locator(".topbar-center")).toBeHidden();
   await page
     .getByRole("button", { name: /Phone files & built-in tools/ })
     .click();
@@ -289,7 +306,6 @@ test("Android UI uses the native bridge without a Node server API", async ({
   await page
     .getByRole("button", { name: "Explore workspace", exact: true })
     .click();
-  await page.getByTitle("image.png", { exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Asset preserved, not converted." }),
   ).toBeVisible();
@@ -299,5 +315,37 @@ test("Android UI uses the native bridge without a Node server API", async ({
   await page.getByRole("button", { name: "Run command", exact: true }).click();
   await expect(page.getByLabel("Execution engine")).toHaveValue("native");
   await expect(page.getByRole("dialog")).toContainText("No Node, Python, Git");
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator(".team-controls summary").click();
+  await page.getByLabel("Let the selected lead delegate and review").check();
+  await expect(page.getByLabel("Specialist selection")).toBeVisible();
+  await expect(page.locator(".chat-attachments summary")).toBeVisible();
+  await navigation
+    .getByRole("button", { name: "Connectors", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Claude app · phone workspace" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Relay HTTPS origin")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "YouTube", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Instagram", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Not implemented / not connected", { exact: true }),
+  ).toHaveCount(2);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: ".playwright/android-connectors.png",
+    fullPage: true,
+  });
   expect(apiRequests).toEqual([]);
 });
