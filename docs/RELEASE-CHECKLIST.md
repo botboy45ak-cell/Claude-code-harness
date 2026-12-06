@@ -29,12 +29,12 @@ This change implements significant cross-platform source and workflows. A source
 ## Must pass before distributing an Android APK
 
 - [x] Gradle SDK build, Android lint, and instrumentation APK compilation (see BUILD-RESULTS.md).
-- [x] Android 15 emulator instrumentation tests (workspace boundaries, ZIP slip, Keystore round trips); see BUILD-RESULTS.md.
+- [x] Android 15 emulator instrumentation tests (7: boundaries, ZIP slip, Keystore, mixed assets/UTF-8, snapshot guards, real in-app shell, SAF sync/conflicts); see BUILD-RESULTS.md.
 - [ ] Real-device tests on supported Android/WebView versions and hardware.
 - [ ] Keyboard, rotation, insets, back navigation, accessibility, and small-screen editing.
 - [ ] Notification denial, force-stop, battery restrictions, foreground-service timeout/interruption.
 - [ ] Real provider credentials, valid/invalid tool-capable models, quotas, timeouts, cancellation.
-- [ ] ZIP import/export, cancellation, large/invalid archives, upgrades, and uninstall warnings.
+- [ ] Real document providers and persisted/revoked folder grants; partial sync failures, concurrent outside edits, cancellation, large/invalid archives, upgrades, and uninstall warnings.
 - [ ] Termux: official compatible build, permission denial/grant, Python missing, external commands disabled, callback success/error, timeout, late result, and process cleanup.
 - [ ] Verify no file change is imported without review and no key reaches Termux snapshots.
 - [ ] Configure protected release signing and test installation/upgrades with the same key.

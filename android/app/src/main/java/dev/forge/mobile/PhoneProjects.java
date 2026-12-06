@@ -330,6 +330,24 @@ final class PhoneProjects {
       if (found == null) throw new IOException(
         "Provider cannot create " + path
       );
+      try (
+        Cursor cursor = resolver.query(
+          found,
+          new String[] { DocumentsContract.Document.COLUMN_DISPLAY_NAME },
+          null,
+          null,
+          null
+        )
+      ) {
+        if (
+          cursor == null ||
+          !cursor.moveToFirst() ||
+          !parts[i].equals(cursor.getString(0))
+        ) throw new IOException(
+          "Provider renamed a destination during sync. Inspect the phone folder: " +
+            path
+        );
+      }
       parent = found;
     }
     return parent;

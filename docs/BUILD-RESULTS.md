@@ -2,6 +2,14 @@
 
 These are **real GitHub Actions artifacts**, not placeholder download buttons. They are development builds, not production-signed or store-published releases. You may need to sign in to GitHub to download the artifact ZIP, then extract it.
 
+## New Android work: phone folders, assets and no-Termux shell
+
+The new Android implementation adds system folder-picker access via explicit-sync working copies, multiple-file import, binary-preserving project transport, read-only asset metadata and an in-app Android system-shell runner. It is still **not** the full Node/Python/Git/Linux harness; see ANDROID-RUNTIME-PLAN.md.
+
+- [Seven Android 15 native tests passed](https://github.com/botboy45ak-cell/Claude-code-harness/actions/runs/47629430313), source `70d492f`. Includes actual shell execution without Termux and a real test ContentProvider exercising folder sync, new nested files, binary preservation and conflict refusal before planned writes. The provider is in the instrumentation APK only, not the delivered app.
+- A later source change additionally verifies that a document provider has not renamed a newly created sync destination. The latest check run should be used to confirm that change.
+- Physical picker interaction, persisted/revoked permissions and third-party/cloud provider behavior remain unverified on real phones. Explicit sync is not an atomic/live mount, and commands are not an OS sandbox.
+
 ## Downloads
 
 | Platform | Build artifact                                                                                                                      | Notes                                                                                           |

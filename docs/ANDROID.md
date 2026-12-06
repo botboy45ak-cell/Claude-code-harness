@@ -15,7 +15,7 @@ Implemented source paths:
 - `NativeCommandRunner`: in-app Android shell with reviewed text diffs.
 - `TermuxRunner` / `TermuxResultReceiver`: optional approved snapshot execution and reviewed change import.
 
-**Status:** the debug APK and instrumentation APK compile, and Android lint passes in GitHub Actions. See BUILD-RESULTS.md for the exact runs/artifact. Three native instrumentation tests passed on an Android 15 emulator. The local coding sandbox has no Android SDK, and physical-device behavior still needs validation.
+**Status:** the debug APK and instrumentation APK compile, and Android lint passes in GitHub Actions. See BUILD-RESULTS.md for the exact runs/artifact. Seven native instrumentation tests passed on an Android 15 emulator at the recorded source commit; see BUILD-RESULTS.md. The local coding sandbox has no Android SDK, and physical-device behavior still needs validation.
 
 ## Build and install
 
@@ -28,6 +28,8 @@ gradle -p android assembleDebug lintDebug assembleDebugAndroidTest
 ```
 
 Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+**Before upgrading a development build:** export your projects. CI debug signing keys may differ between runners, in which case Android refuses an in-place update. Do not uninstall until unsynced work is exported or synced; uninstall removes private copies and credentials.
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
