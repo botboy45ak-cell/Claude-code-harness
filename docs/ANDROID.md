@@ -87,3 +87,25 @@ gradle -p android connectedDebugAndroidTest
 ```
 
 Run on emulator/device with tests for traversal, ZIP slip and Keystore round trips. Also test: keyboard/insets, notification denial, foreground/background/force-stop, import/export cancellation, provider errors, task interruption, Termux permissions/disabled external commands/result callbacks, stale proposal conflicts, app upgrades, and uninstall/data-loss behavior. These checks remain release gates until actually executed.
+
+## Phone folders and mixed assets (new development work)
+
+The Android code now adds **Open phone folder** (Storage Access Framework), **Import files (any format)** with multiple selection, and **Sync to phone folder** in Device tools. No all-files permission is requested. Android may prohibit selecting storage roots, Downloads roots, Android/data, or other apps' private directories. Provider access is limited to what the system picker grants.
+
+A selected folder is copied into an app-private working directory so project tooling can use real filesystem paths. **It is not a live mount.** Changes are saved to that copy first. Explicit Sync writes new/changed files back to the granted phone folder, with SHA-256 conflict checks against the imported baseline. It does not propagate deletions. Reopen the folder into a new copy to pull changes from outside Forge; existing copies are retained. Save the editor and export a backup before switching or refreshing.
+
+Sync preflights intended writes and rechecks each destination. Android document providers do not expose atomic compare-and-swap or multi-file transactions: outside edits can race the final write, and provider failure can leave a partial write. Verified writes are recorded individually. If sync reports an error, inspect both copies before retrying. Do not use this workflow as a substitute for backups or Git.
+
+Folder/ZIP/file imports preserve raw bytes: images, PDF/office files, fonts, archives, and arbitrary extensions are not decoded/re-encoded as text. Text editing supports valid UTF-8 under 512 KB, independent of source extension. Known binary/document types, non-UTF-8 files and oversized text show a read-only asset/size notice. **There is no built-in PDF/office/image renderer yet.** Limits are 16 MB per imported file, 256 MB aggregate and 5,000 entries. Existing protected-path/dependency exclusions still apply. Multiple-file import creates a new workspace and rejects duplicate names instead of overwriting them.
+
+## Built-in shell (no Termux dependency)
+
+**Run command → Built-in Android shell** launches `/system/bin/sh` inside the Forge app with a bounded project snapshot, including binary assets. This uses Android's existing shell/system tools, not downloaded executables. Tool availability varies by device. `pwd`, `ls -la`, `find . -type f`, shell scripts and many toybox utilities are usable without another app. No model key is deliberately added to the child environment.
+
+Execution requires approving the exact command. It has a two-minute limit and bounded merged output. New/changed UTF-8 files return as proposals for review, not automatic edits; deletions and binary output changes are not applied. The snapshot is cleaned up after the command. This is not an interactive PTY or a persistent terminal session.
+
+**Security:** the command runs under Forge's UID, not an isolated OS sandbox. It can potentially access Forge's private files/state and network even though its working directory is a snapshot. Approval is for trusted commands only. Stop terminates the immediate shell; deliberately detached children are not guaranteed to stop. Force-stop Forge if needed. A complete isolated runtime requires a separate brokered execution architecture.
+
+This removes Termux as a requirement for basic commands. It does **not** bundle Node/npm, Python/pip, Git, compilers, a package manager, a Linux distribution, Docker, or desktop Claude Code. Those are still outstanding work, not hidden behind a misleading "complete harness" label. See ANDROID-RUNTIME-PLAN.md for that gap.
+
+Tests added cover mixed binary ZIP round trips, strict UTF-8 handling, document names, actual system-shell execution with staged changes, and SAF provider sync/conflicts. Consult BUILD-RESULTS.md/current CI before assuming the new tests or APK have passed. Native picker/grant persistence and actual provider behavior still need device tests.

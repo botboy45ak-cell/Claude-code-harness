@@ -89,6 +89,8 @@ final class Workspace {
   String read(String name) throws Exception {
     File file = safe(name);
     if (!file.isFile()) throw new J.ApiError(404, "File not found.");
+    String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+    if (lower.matches(".*\\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|7z|rar|woff2?|ttf|otf|mp[34]|wav|ogg|webm|apk|dex|so|exe|dll|docx?|xlsx?|pptx?)$")) throw new J.ApiError(400, "Binary/document asset: original bytes are preserved, not converted to text.");
     byte[] bytes = bounded(new FileInputStream(file), LIMIT);
     for (byte b : bytes)
       if (b == 0) throw new J.ApiError(400, "Binary files cannot be edited.");

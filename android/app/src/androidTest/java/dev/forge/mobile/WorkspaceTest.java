@@ -207,4 +207,109 @@ public final class WorkspaceTest {
       }
     }
   }
+
+  @Test
+  public void testPhoneFolderSyncPreservesBinaryAndRejectsConflicts() throws Exception {
+    android.content.Context context =
+      ApplicationProvider.getApplicationContext();
+    android.content.ContentResolver resolver = context.getContentResolver();
+    android.net.Uri tree = TestDocumentsProvider.TREE;
+    resolver.call(tree, "reset", null, null);
+    byte[] binary = new byte[] { 0, 3, (byte) 0xff };
+    seedDocument(
+      resolver,
+      "src/main.js",
+      "phone original".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+    );
+    seedDocument(resolver, "picture.png", binary);
+    PhoneProjects projects = new PhoneProjects(context);
+    projects.open(workspace, tree);
+    File firstCopy = workspace.root;
+    try {
+      assertTrue(projects.status(workspace).getBoolean("linked"));
+      assertEquals("phone original", workspace.read("src/main.js"));
+      assertArrayEquals(
+        binary,
+        java.nio.file.Files.readAllBytes(workspace.safe("picture.png").toPath())
+      );
+      workspace.write("src/main.js", "changed on Forge");
+      workspace.write("new/folder/file.weird", "new file");
+      assertEquals(2, projects.sync(workspace).getInt("written"));
+      assertEquals(
+        "changed on Forge",
+        new String(
+          readDocument(resolver, "src/main.js"),
+          java.nio.charset.StandardCharsets.UTF_8
+        )
+      );
+      assertEquals(
+        "new file",
+        new String(
+          readDocument(resolver, "new/folder/file.weird"),
+          java.nio.charset.StandardCharsets.UTF_8
+        )
+      );
+      assertArrayEquals(binary, readDocument(resolver, "picture.png"));
+      assertEquals(0, projects.sync(workspace).getInt("written"));
+      seedDocument(
+        resolver,
+        "src/main.js",
+        "edited outside Forge".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+      );
+      workspace.write("src/main.js", "unsynced local work");
+      workspace.write("do-not-write.txt", "not before conflict preflight");
+      try {
+        projects.sync(workspace);
+        fail("External edit should conflict");
+      } catch (J.ApiError error) {
+        assertEquals(409, error.status);
+      }
+      assertNull(readDocument(resolver, "do-not-write.txt"));
+      assertEquals(
+        "edited outside Forge",
+        new String(
+          readDocument(resolver, "src/main.js"),
+          java.nio.charset.StandardCharsets.UTF_8
+        )
+      );
+      projects.open(workspace, tree);
+      assertNotEquals(firstCopy, workspace.root);
+      assertEquals("edited outside Forge", workspace.read("src/main.js"));
+      assertEquals(
+        "unsynced local work",
+        new String(
+          java.nio.file.Files.readAllBytes(
+            new File(firstCopy, "src/main.js").toPath()
+          ),
+          java.nio.charset.StandardCharsets.UTF_8
+        )
+      );
+    } finally {
+      Workspace.deleteTree(firstCopy);
+      Workspace.deleteTree(workspace.root);
+      resolver.call(tree, "reset", null, null);
+    }
+  }
+
+  private void seedDocument(
+    android.content.ContentResolver resolver,
+    String path,
+    byte[] bytes
+  ) {
+    android.os.Bundle extras = new android.os.Bundle();
+    extras.putString("path", path);
+    extras.putByteArray("bytes", bytes);
+    resolver.call(TestDocumentsProvider.TREE, "seed", null, extras);
+  }
+
+  private byte[] readDocument(
+    android.content.ContentResolver resolver,
+    String path
+  ) {
+    android.os.Bundle extras = new android.os.Bundle();
+    extras.putString("path", path);
+    return resolver
+      .call(TestDocumentsProvider.TREE, "read", null, extras)
+      .getByteArray("bytes");
+  }
 }

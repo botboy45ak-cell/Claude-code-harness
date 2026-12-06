@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Instrumentation APK only. Never included in the Forge application APK. -->
+        <provider android:name="dev.forge.mobile.TestDocumentsProvider" android:authorities="dev.forge.mobile.test.documents" android:exported="true" android:grantUriPermissions="true" />
+    </application>
+</manifest>
