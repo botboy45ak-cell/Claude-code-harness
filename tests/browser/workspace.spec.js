@@ -1,0 +1,249 @@
+import { test, expect } from "@playwright/test";
+
+test("onboarding, API configuration, MCP guide, and manual handoff", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /Great ideas need/ }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: ".playwright/setup-desktop.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: /Bring your API key/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.locator("#api-key").fill("test-key-not-real");
+  await page
+    .getByRole("button", { name: "Add connection", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Bring your API key/ }),
+  ).toContainText("1 ADDED");
+  await page.getByRole("button", { name: /Use the Claude app/ }).click();
+  await expect(page.locator(".mcp-code")).toContainText("mcpServers");
+  await expect(page.locator(".mcp-code")).not.toContainText("FORGE_MCP_WRITE");
+  await page.getByLabel("Enable immediate file writes through MCP").check();
+  await expect(page.locator(".mcp-code")).toContainText("FORGE_MCP_WRITE");
+  await page
+    .getByRole("button", { name: "Manual handoff", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Enable manual handoff", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Open workspace", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: /Edit README.md/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Task for your agent" })
+    .fill("Help me make a portfolio");
+  await page.getByRole("button", { name: "Send task", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your handoff, ready to go" }),
+  ).toBeVisible();
+  await expect(page.locator(".handoff-text")).toContainText(
+    "Help me make a portfolio",
+  );
+  await page.getByRole("button", { name: "Back to workspace" }).click();
+  await page.screenshot({
+    path: ".playwright/editor-desktop.png",
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+});
+
+test("editor creates, saves and reloads real files", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Explore workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "New file", exact: true })
+    .first()
+    .click();
+  const name = `.forge-browser-test-${Date.now()}.txt`;
+  await page.getByLabel("File path", { exact: true }).pressSequentially(name);
+  await expect(page.getByLabel("File path", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Create file", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: `Edit ${name}` });
+  await expect(editor).toBeVisible();
+  await editor.fill("This file was saved by the browser test.\n");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Saved", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "README.md", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name, exact: true }).first().click();
+  await expect(editor).toHaveValue(
+    "This file was saved by the browser test.\n",
+  );
+});
+
+test("responsive onboarding has no horizontal overflow and all paths open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /Great ideas need/ }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: ".playwright/setup-mobile.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: /Keep it local/ }).click();
+  await expect(page.getByLabel("Local endpoint")).toHaveValue(
+    "http://127.0.0.1:11434/v1",
+  );
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page.getByRole("button", { name: /Connect a coding agent/ }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    /Checking this machine|not found|detected/,
+  );
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Explore workspace", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: /Edit README.md/ }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: ".playwright/editor-mobile.png",
+    fullPage: true,
+  });
+});
+
+test("platform center, command approvals, checkpoints and palette are usable", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Apps & devices", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "A real agent. On your phone." }),
+  ).toBeVisible();
+  await expect(page.locator(".platform-build")).toHaveCount(2);
+  await page.getByRole("button", { name: "Remote setup guide" }).click();
+  await expect(page.getByRole("dialog")).toContainText("FORGE_ACCESS_TOKEN");
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page.screenshot({
+    path: ".playwright/platforms-desktop.png",
+    fullPage: true,
+  });
+  await page.keyboard.press("Control+k");
+  await page
+    .getByRole("textbox", { name: "Search files and actions" })
+    .fill("README");
+  await page
+    .locator(".palette-results button")
+    .filter({ hasText: "README.md" })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: /Edit README.md/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Run command", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "after your explicit approval",
+  );
+  await expect(
+    page.getByRole("button", { name: "Approve & run", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page
+    .getByRole("button", { name: "New file", exact: true })
+    .first()
+    .click();
+  const name = `.forge-browser-test-${Date.now()}.txt`;
+  await page.getByLabel("File path", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Create file", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: `Edit ${name}` });
+  await expect(editor).toBeVisible();
+  await editor.fill("a checkpointed change");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Saved", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Checkpoints", exact: true }).click();
+  await page.locator(".checkpoint-list button").first().click();
+  await page
+    .getByRole("button", { name: "Restore version", exact: true })
+    .click();
+  await expect(editor).toHaveValue("");
+});
+
+test("Android UI uses the native bridge without a Node server API", async ({
+  page,
+}) => {
+  const apiRequests = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname.startsWith("/api/"))
+      apiRequests.push(req.url());
+  });
+  await page.addInitScript(() => {
+    window.ForgeAndroid = {
+      request(id, route, method, raw) {
+        let body;
+        if (route === "/api/bootstrap")
+          body = {
+            workspace: "/data/user/0/dev.forge.mobile/files/projects/welcome",
+            name: "welcome",
+            allowedRoot: "/data/user/0/dev.forge.mobile/files/projects",
+            connections: [],
+            platform: "android",
+            runtime: "android",
+            capabilities: {
+              commands: true,
+              vault: true,
+              checkpoints: true,
+              termux: true,
+            },
+          };
+        else if (route === "/api/files" || route === "/api/jobs") body = [];
+        else body = { error: `Unexpected native mock route ${route}` };
+        setTimeout(
+          () =>
+            window.__forgeResolve(id, { status: body.error ? 400 : 200, body }),
+          0,
+        );
+      },
+    };
+  });
+  await page.goto("/");
+  await expect(page.locator(".topbar-center")).toContainText(
+    "On-device workspace",
+  );
+  await page.getByRole("button", { name: /Optional Termux tools/ }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Your projects live in Forge’s private on-device storage",
+  );
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page.getByRole("button", { name: /Use the Claude app/ }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "A SIMPLE, NO-INTEGRATION FALLBACK",
+  );
+  await expect(
+    page.getByRole("button", { name: "Claude via MCP", exact: true }),
+  ).toHaveCount(0);
+  expect(apiRequests).toEqual([]);
+});

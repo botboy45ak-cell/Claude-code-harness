@@ -1,0 +1,299 @@
+package dev.forge.mobile;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.*;
+import org.json.*;
+
+public final class MainActivity extends Activity {
+
+  private WebView web;
+  private final ExecutorService io = Executors.newSingleThreadExecutor();
+  private static final String ORIGIN = "https://appassets.androidplatform.net";
+
+  @Override
+  public void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
+    web = new WebView(this);
+    WebSettings settings = web.getSettings();
+    settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
+    settings.setAllowFileAccess(false);
+    settings.setAllowContentAccess(false);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    settings.setSupportMultipleWindows(false);
+    settings.setMediaPlaybackRequiresUserGesture(true);
+    web.addJavascriptInterface(new NativeBridge(), "ForgeAndroid");
+    web.setWebViewClient(
+      new WebViewClient() {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(
+          WebView view,
+          WebResourceRequest request
+        ) {
+          Uri uri = request.getUrl();
+          if (
+            !"https".equals(uri.getScheme()) ||
+            !"appassets.androidplatform.net".equals(uri.getHost())
+          ) return denied();
+          String name = uri.getPath();
+          if (name == null || name.equals("/")) name = "/index.html";
+          if (name.contains("..") || name.contains("\\")) return denied();
+          String mime = name.endsWith(".js")
+            ? "application/javascript"
+            : name.endsWith(".css")
+              ? "text/css"
+              : name.endsWith(".svg")
+                ? "image/svg+xml"
+                : name.endsWith(".woff2")
+                  ? "font/woff2"
+                  : name.endsWith(".woff")
+                    ? "font/woff"
+                    : "text/html";
+          try {
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put(
+              "Content-Security-Policy",
+              "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+            );
+            headers.put("X-Content-Type-Options", "nosniff");
+            return new WebResourceResponse(
+              mime,
+              "UTF-8",
+              200,
+              "OK",
+              headers,
+              getAssets().open("web" + name)
+            );
+          } catch (IOException e) {
+            return denied();
+          }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(
+          WebView view,
+          WebResourceRequest request
+        ) {
+          Uri uri = request.getUrl();
+          if (
+            "https".equals(uri.getScheme()) &&
+            "appassets.androidplatform.net".equals(uri.getHost())
+          ) return false;
+          if ("https".equals(uri.getScheme())) {
+            try {
+              startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (Exception ignored) {}
+          }
+          return true;
+        }
+
+        @Override
+        public void onReceivedSslError(
+          WebView view,
+          android.webkit.SslErrorHandler handler,
+          android.net.http.SslError error
+        ) {
+          handler.cancel();
+        }
+      }
+    );
+    if (Build.VERSION.SDK_INT >= 30) web.setOnApplyWindowInsetsListener(
+      (view, insets) -> {
+        android.graphics.Insets safe = insets.getInsets(
+          android.view.WindowInsets.Type.systemBars() |
+            android.view.WindowInsets.Type.ime()
+        );
+        view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+        return insets;
+      }
+    );
+    else web.setFitsSystemWindows(true);
+    setContentView(web);
+    web.loadUrl(ORIGIN + "/index.html");
+    if (
+      Build.VERSION.SDK_INT >= 33 &&
+      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) requestPermissions(
+      new String[] { Manifest.permission.POST_NOTIFICATIONS },
+      40
+    );
+  }
+
+  private WebResourceResponse denied() {
+    return new WebResourceResponse(
+      "text/plain",
+      "UTF-8",
+      404,
+      "Not found",
+      java.util.Collections.emptyMap(),
+      new ByteArrayInputStream(new byte[0])
+    );
+  }
+
+  private void respond(String id, int status, Object body) {
+    String script =
+      "window.__forgeResolve(" +
+      JSONObject.quote(id) +
+      "," +
+      J.obj("status", status, "body", body).toString() +
+      ")";
+    if (web != null) web.post(() -> {
+      if (web != null) web.evaluateJavascript(script, null);
+    });
+  }
+
+  private final class NativeBridge {
+
+    @JavascriptInterface
+    public void request(String id, String path, String method, String raw) {
+      if (
+        path == null ||
+        path.length() > 5000 ||
+        raw == null ||
+        raw.length() > 2 * 1024 * 1024 ||
+        !java.util.Arrays.asList("GET", "POST", "DELETE").contains(method)
+      ) {
+        respond(id, 400, J.obj("error", "Invalid native request."));
+        return;
+      }
+      io.execute(() -> {
+        try {
+          JSONObject body = new JSONObject(raw);
+          ForgeEngine engine = ForgeEngine.get(MainActivity.this);
+          if (path.equals("/api/commands") && method.equals("POST")) {
+            respond(id, 200, TermuxRunner.launch(MainActivity.this, body));
+            return;
+          }
+          if (path.startsWith("/api/device/") && method.equals("POST")) {
+            if (path.equals("/api/device/copy")) {
+              String value = body.getString("text");
+              runOnUiThread(() ->
+                (
+                  (android.content.ClipboardManager) getSystemService(
+                    CLIPBOARD_SERVICE
+                  )
+                ).setPrimaryClip(ClipData.newPlainText("Forge", value))
+              );
+              respond(id, 200, J.obj("ok", true));
+              return;
+            }
+            if (engine.busy()) throw new J.ApiError(
+              409,
+              "Stop the active task before importing or exporting."
+            );
+            if (path.equals("/api/device/import")) {
+              runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                  .setType("application/zip")
+                  .addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(intent, 101);
+              });
+              respond(id, 200, J.obj("pending", true));
+              return;
+            }
+            if (path.equals("/api/device/export")) {
+              runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                  .setType("application/zip")
+                  .addCategory(Intent.CATEGORY_OPENABLE)
+                  .putExtra(Intent.EXTRA_TITLE, "forge-project.zip");
+                startActivityForResult(intent, 102);
+              });
+              respond(id, 200, J.obj("pending", true));
+              return;
+            }
+          }
+          synchronized (engine) {
+            Object result = engine.route(path, method, body);
+            respond(id, 200, result);
+          }
+        } catch (Exception e) {
+          respond(
+            id,
+            e instanceof J.ApiError ? ((J.ApiError) e).status : 400,
+            J.obj(
+              "error",
+              e.getMessage() == null
+                ? "Native operation failed."
+                : e.getMessage()
+            )
+          );
+        }
+      });
+    }
+  }
+
+  @Override
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if (result != RESULT_OK || data == null || data.getData() == null) return;
+    Uri uri = data.getData();
+    io.execute(() -> {
+      try {
+        ForgeEngine engine = ForgeEngine.get(this);
+        synchronized (engine) {
+          if (engine.busy()) throw new Exception(
+            "A task started while the picker was open. Stop it and retry."
+          );
+          if (request == 101) {
+            InputStream input = getContentResolver().openInputStream(uri);
+            if (input == null) throw new IOException("Cannot open this ZIP.");
+            engine.workspace.importZip(input);
+            engine.rememberWorkspace();
+          } else if (request == 102) {
+            OutputStream output = getContentResolver().openOutputStream(uri);
+            if (output == null) throw new IOException(
+              "Cannot export to this destination."
+            );
+            engine.workspace.exportZip(output);
+          }
+        }
+        runOnUiThread(() -> {
+          Toast.makeText(
+            this,
+            request == 101
+              ? "Project imported on this device"
+              : "Project exported",
+            Toast.LENGTH_LONG
+          ).show();
+          web.evaluateJavascript(
+            "window.dispatchEvent(new Event('forge:workspace'))",
+            null
+          );
+        });
+      } catch (Exception e) {
+        runOnUiThread(() ->
+          Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()
+        );
+      }
+    });
+  }
+
+  @Override
+  public void onBackPressed() {
+    if (web != null && web.canGoBack()) web.goBack();
+    else super.onBackPressed();
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (web != null) {
+      web.removeJavascriptInterface("ForgeAndroid");
+      web.destroy();
+      web = null;
+    }
+    io.shutdown();
+    super.onDestroy();
+  }
+}

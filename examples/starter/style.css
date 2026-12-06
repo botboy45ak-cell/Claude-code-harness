@@ -1,0 +1,18 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #272332;
+  background: #f6f4ef;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+main { padding: 3rem; }
+.eyebrow { color: #8064c9; font-size: 0.75rem; letter-spacing: 0.2em; }
+h1 { font-size: clamp(3rem, 8vw, 6rem); letter-spacing: -0.07em; margin: 1rem 0; }
+p { color: #77717f; line-height: 1.8; }
+a { display: inline-block; margin-top: 1.5rem; color: #7255b2; }

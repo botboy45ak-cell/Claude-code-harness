@@ -1,0 +1,7 @@
+node_modules
+dist
+release
+.cache
+.playwright
+package-lock.json
+android/app/src/main/assets/web

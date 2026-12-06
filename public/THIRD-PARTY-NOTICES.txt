@@ -1,0 +1,1 @@
+Forge includes React and React DOM (MIT), Lucide icons (ISC), and DM Sans / Manrope fonts (SIL Open Font License). Their license notices are distributed in the licenses directory beside this file. Forge's source is covered by the repository LICENSE. Desktop runtime dependency notices are also included with their packages; Electron supplies its own Chromium notices.

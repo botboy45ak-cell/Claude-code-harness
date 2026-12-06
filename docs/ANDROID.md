@@ -1,0 +1,89 @@
+# Independent Android runtime
+
+## What it is
+
+The APK uses the bundled React interface in a restricted WebView and a **Java backend on the device**, not a localhost Node server and not a remote desktop connection. `src/transport.js` calls an asynchronous native bridge. Files stay under Forge's private app storage. Hosted model requests use Android networking and your selected credentials.
+
+Implemented source paths:
+
+- `MainActivity`: trusted local assets, native API bridge, project ZIP import/export, clipboard, external-link handling.
+- `Workspace`: project paths, size limits, protected paths, symlink checks, atomic text writes, bounded tree listings and snapshots.
+- `ForgeEngine`: provider configuration, OpenAI-compatible/Anthropic tool loops, staged proposals, persistent jobs, conflict checks, checkpoint restore.
+- `CredentialVault`: Android Keystore AES-GCM encryption for explicitly remembered keys.
+- `AgentService`: foreground task notification, no automatic restart/retry, timeout/interruption handling.
+- `TermuxRunner` / `TermuxResultReceiver`: optional approved snapshot execution and reviewed change import.
+
+**Status:** source and Gradle/test setup are included. The current development sandbox has no Android SDK/Gradle toolchain, so no APK or emulator/device test result is claimed here.
+
+## Build and install
+
+Requirements: JDK 17, Android SDK platform 35/build tools, Gradle 8.11.1, Node 22.12+, npm. Android Studio can open the `android` directory after preparing the assets. There is no checked-in Gradle wrapper binary; install the documented Gradle version or use the GitHub workflow.
+
+```sh
+npm ci
+npm run android:assets
+gradle -p android assembleDebug lintDebug assembleDebugAndroidTest
+```
+
+Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+```sh
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+You can also transfer the debug APK to your device and explicitly permit installation from that source. A debug APK is development-signed, debuggable, and **not a production release**. Avoid real secrets on an untrusted or rooted device. Release signing requires your own protected keystore and a tested signing pipeline; no signing secret belongs in Git.
+
+The `Checks` workflow builds a debug APK artifact once these changes are pushed and CI succeeds. The manual installer workflow can run API 35 emulator tests. Neither happens merely by writing these files.
+
+## First run
+
+1. Open Forge; allow task notifications if you want visible foreground progress.
+2. Add an API connection and select a valid tool-capable model. Remembering a key is optional and uses Keystore encryption.
+3. Open the on-device `welcome` project, create files, or import a ZIP through **Device tools**.
+4. Send a task. Inspect returned proposals and approve each file change.
+5. Export your project regularly. Uninstalling Forge removes its private files and Keystore credentials.
+
+ZIP imports create a new project instead of merging over an existing project. They reject traversal/protected paths and enforce entry, file-size, and aggregate-size limits. Exports omit credential paths, dependencies/build folders, symlinks, and `.git`. Import/export uses Android's document picker: no all-files storage permission is requested.
+
+## Optional Termux execution
+
+Install a compatible official Termux distribution with package `com.termux`, launch it once, then run in Termux:
+
+```sh
+pkg update
+pkg install python nodejs git
+mkdir -p ~/.termux
+echo 'allow-external-apps=true' >> ~/.termux/termux.properties
+termux-reload-settings
+```
+
+Review what enabling external commands means. Forge requests `com.termux.permission.RUN_COMMAND`; grant it in Android's permission dialog/app settings. Different Termux builds/distribution channels may behave differently. No desktop Claude Code/Antigravity compatibility is assumed.
+
+In Forge:
+
+1. Choose **Run command**.
+2. Inspect the exact command and approval warning.
+3. Approve it. Forge passes a text-only snapshot (maximum 160 KB) to Termux's Python runner via its explicit service API.
+4. The runner creates a unique directory under Termux's `~/.forge-mobile/`, executes for up to 120 seconds, and returns bounded output/changed UTF-8 files.
+5. Changed/new text files are proposals. Approve them before they reach the Forge project. Deletions, binaries, secret files, dependency trees, and symlinks are not imported.
+
+The two apps have separate storage identities. Forge does not pass model keys to Termux. The approved command still has **Termux's own access** and network capabilities; it is not sandboxed to the snapshot directory. Do not run untrusted commands. Snapshot directories remain in Termux for inspection and need periodic manual cleanup.
+
+**Cancellation:** stopping a Termux task in Forge stops waiting and ignores late imports. It does not guarantee termination of an external Termux process. Stop that command in Termux itself. The runner terminates its process group on its own timeout, but child processes that deliberately detach can survive.
+
+## Platform limitations
+
+- Android 8.0+ is the minimum; a recent Android System WebView is required.
+- Foreground services improve visibility, not guaranteed endless background execution. Vendor battery settings and OS limits can interrupt work. Reopen and inspect saved tasks; work is never silently retried.
+- No Node/Python/Android SDK/Docker is embedded in the APK. Termux-supported tools are optional, separately installed.
+- No bundled offline model. The local-endpoint option only connects to an already running, separately compatible loopback model service. Desktop Ollama installation is not promised to work on Android.
+- Android's standalone runtime does not run the Node stdio MCP server or provide a remote MCP client yet. Manual Claude handoff is available; the regular Claude app is not used as a free hidden model API.
+- ZIP text-project workflows are bounded; this is not a replacement for a full desktop build environment.
+
+## Required native validation
+
+```sh
+gradle -p android connectedDebugAndroidTest
+```
+
+Run on emulator/device with tests for traversal, ZIP slip and Keystore round trips. Also test: keyboard/insets, notification denial, foreground/background/force-stop, import/export cancellation, provider errors, task interruption, Termux permissions/disabled external commands/result callbacks, stale proposal conflicts, app upgrades, and uninstall/data-loss behavior. These checks remain release gates until actually executed.
