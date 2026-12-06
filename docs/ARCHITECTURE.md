@@ -13,7 +13,8 @@ Node host / Android engine
   ├── task history → private runtime storage
   └── explicit execution
         ├── Node: opted-in shell / separately confirmed installed CLI
-        └── Android: Termux RUN_COMMAND → text snapshot → reviewed proposals
+        └── Android: built-in sh + binary-preserving snapshot → reviewed text proposals
+                     optional Termux RUN_COMMAND → text snapshot → reviewed proposals
 
 Separate Node stdio MCP server → compatible external client
 ```
@@ -33,6 +34,10 @@ The child Node backend loads unpacked server/production dependencies and listens
 ## Android
 
 The WebView serves bundled assets under a fixed virtual HTTPS origin; file/content access and mixed content are disabled. Foreign navigations do not gain the native bridge. The native API is asynchronous, bounded, and only implements known routes. Network calls and app-private files are handled in Java; there is no hidden Node requirement.
+
+Phone folders use explicit Android document-tree grants and private filesystem working copies. Sync compares SHA-256 baselines before planned writes, never propagates deletions, and preserves binary bytes. Providers are not transactional; concurrent outside changes or I/O failure can still cause partial sync. The app does not request blanket storage access.
+
+The built-in command runner invokes Android’s installed `/system/bin/sh` with a bounded copy of project files, no deliberately passed model keys, a minimal environment and time/output limits. Only UTF-8 changes are proposed. This runs under Forge’s own UID: commands can potentially reach private state and network, so the snapshot is not a security sandbox. Cancellation terminates the direct process, not guaranteed detached descendants. No Node/Python/Git/Linux runtime is bundled.
 
 Provider tasks run in a non-exported foreground service. State recovery marks unfinished tasks interrupted, never automatically re-spends inference. Android/vendor background policies still apply.
 
