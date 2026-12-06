@@ -67,7 +67,12 @@ public final class AgentService extends Service {
       }, 180000);
     } else new Thread(() -> {
       try {
-        ForgeEngine.get(this).runAgent(id);
+        ForgeEngine engine = ForgeEngine.get(this);
+        org.json.JSONObject job = engine.jobs.get(id);
+        if (
+          job != null && job.optString("provider").equals("android-shell")
+        ) NativeCommandRunner.run(engine, id);
+        else engine.runAgent(id);
       } catch (Exception ignored) {}
       handler.post(() -> {
         if (id.equals(activeId)) finish();

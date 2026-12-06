@@ -181,7 +181,8 @@ export default function PlatformCenter({
                 import/export
               </li>
               <li>
-                <Check size={13} /> Optional, approved Termux snapshot execution
+                <Check size={13} /> Phone-folder sync, mixed assets, and
+                built-in Android shell
               </li>
             </ul>
             <div className="platform-build">

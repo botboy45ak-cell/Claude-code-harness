@@ -29,9 +29,11 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const android = boot.runtime === "android";
+  const [runner, setRunner] = useState("native");
+  const termux = android && runner === "termux";
   return (
     <Modal
-      title={android ? "Run a Termux snapshot" : "Run a workspace command"}
+      title={android ? "Run on this phone" : "Run a workspace command"}
       subtitle="Commands only run after your explicit approval. Models cannot call this directly."
       onClose={onClose}
     >
@@ -43,7 +45,7 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
           try {
             const job = await api("/commands", {
               method: "POST",
-              body: { command, approved },
+              body: { command, approved, ...(android ? { runner } : {}) },
             });
             onStarted(job);
             onClose();
@@ -58,9 +60,11 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
           <div className="notice warning">
             <AlertCircle size={18} />
             <p>
-              {android
+              {termux
                 ? "Forge sends a text-only copy of this project (up to 160 KB) to Termux. Commands run with Termux’s permissions, not inside a secure shell sandbox. New or changed text files return as proposals; deletions and binaries are not imported."
-                : "This command runs as the host’s OS user and can change files, access the network, or launch other processes. It bypasses file-change review. Only run commands you understand in repositories you trust."}
+                : android
+                  ? "Runs Android sh/toybox inside Forge, without Termux. Uses a project snapshot with binary assets; changed UTF-8 files return as proposals. This is NOT a security sandbox: commands have Forge’s app permissions and may access private state and network. No Node, Python, Git, package manager, or Linux distribution is bundled."
+                  : "This command runs as the host’s OS user and can change files, access the network, or launch other processes. It bypasses file-change review. Only run commands you understand in repositories you trust."}
             </p>
           </div>
           {!boot.capabilities?.commands && (
@@ -73,16 +77,34 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
               </p>
             </div>
           )}
+          {android && (
+            <label className="field-label">
+              Execution engine
+              <select
+                aria-label="Execution engine"
+                value={runner}
+                onChange={(e) => {
+                  setRunner(e.target.value);
+                  setApproved(false);
+                }}
+              >
+                <option value="native">
+                  Built-in Android shell — no other app
+                </option>
+                <option value="termux">Optional external Termux</option>
+              </select>
+            </label>
+          )}
           <label className="field-label" htmlFor="approved-command">
             Exact command{" "}
             <span>
-              {android ? "Requires Termux + Python" : "Two-minute limit"}
+              {termux ? "Requires Termux + Python" : "Two-minute limit"}
             </span>
           </label>
           <textarea
             className="command-input"
             id="approved-command"
-            placeholder={android ? "python -m unittest" : "npm test"}
+            placeholder={android ? "ls -la" : "npm test"}
             value={command}
             onChange={(e) => {
               setCommand(e.target.value);
@@ -93,7 +115,9 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
           />
           <div className="command-presets">
             {(android
-              ? ["python -m unittest", "node --version", "ls -la"]
+              ? termux
+                ? ["python -m unittest", "node --version", "ls -la"]
+                : ["ls -la", "find . -type f", "pwd"]
               : ["npm test", "git status --short", "node --version"]
             ).map((c) => (
               <button
@@ -120,9 +144,11 @@ export function CommandDialog({ Modal, boot, onClose, onStarted }) {
           <p className="fine-print">
             Workspace: <code>{boot.workspace}</code>
             <br />
-            {android
+            {termux
               ? "Stopping Forge’s task stops waiting for the result; terminate the command in Termux if needed. Snapshot directories remain in Termux until you delete them."
-              : "Checkpoint history only covers edits made through Forge’s file tools, not arbitrary shell changes. Back up your project first."}
+              : android
+                ? "Stop terminates the immediate shell, not guaranteed detached children. Force-stop Forge if needed. Snapshot directories are temporary; binary changes/deletions are not imported. Export a backup first."
+                : "Checkpoint history only covers edits made through Forge’s file tools, not arbitrary shell changes. Back up your project first."}
           </p>
           {error && (
             <div className="error-box">
@@ -320,13 +346,25 @@ export function RemoteDialog({ Modal, instance, onClose, onChanged }) {
     </Modal>
   );
 }
-export function DeviceDialog({ Modal, onClose, notify }) {
+export function DeviceDialog({ Modal, onClose, notify, dirty = false }) {
   const [working, setWorking] = useState(false);
   const android = platform() === "android";
+  const [device, setDevice] = useState(null);
+  useEffect(() => {
+    if (!android) return;
+    const refresh = () =>
+      api("/device/status")
+        .then(setDevice)
+        .catch(() => {});
+    refresh();
+    const finished = () => refresh();
+    window.addEventListener("forge:device-result", finished);
+    return () => window.removeEventListener("forge:device-result", finished);
+  }, [android]);
   return (
     <Modal
       title="A workspace in your pocket"
-      subtitle="Independent Android files, API agents, and optional Termux tools."
+      subtitle="Phone folders, mixed files, and a built-in Android shell."
       onClose={onClose}
     >
       <div className="modal-body">
@@ -334,23 +372,50 @@ export function DeviceDialog({ Modal, onClose, notify }) {
           <Smartphone size={18} />
           <p>
             {android
-              ? "Your projects live in Forge’s private on-device storage. Export a ZIP regularly: uninstalling Forge deletes this storage."
+              ? "Open a phone folder using Android’s picker. Forge edits a private working copy: use Sync to phone folder explicitly to write back. Phone files are not deleted by uninstall; unsynced working copies are. Keep backups."
               : "These tools are available inside the native Android build, not this browser preview. The Android runtime does not require a desktop or Forge server."}
           </p>
         </div>
+        {dirty && (
+          <div className="notice warning">
+            <AlertCircle size={17} />
+            <p>Save or discard editor changes before device file operations.</p>
+          </div>
+        )}
         <div className="device-actions">
           {[
+            ["folder", FolderOpen, "Open phone folder"],
+            ["sync", HardDrive, "Sync to phone folder"],
+            ["files", Import, "Import files (any format)"],
             ["import", Import, "Import project ZIP"],
             ["export", Download, "Export current project"],
           ].map(([action, Icon, label]) => (
             <button
               key={action}
               className="button secondary"
-              disabled={!android || working}
+              disabled={
+                !android ||
+                working ||
+                dirty ||
+                (action === "sync" && !device?.linked)
+              }
               onClick={async () => {
+                if (
+                  action === "sync" &&
+                  !window.confirm(
+                    "Write changed files to the linked phone folder? Back up first. Conflicts are checked, but document providers do not support atomic multi-file writes. Deletions are not synced.",
+                  )
+                )
+                  return;
                 setWorking(true);
                 try {
-                  await api(`/device/${action}`, { method: "POST", body: {} });
+                  await api(`/device/${action}`, {
+                    method: "POST",
+                    body: { approved: action === "sync" },
+                  });
+                  notify(
+                    "Device operation started. Keep Forge open; the result will appear here.",
+                  );
                 } catch (e) {
                   notify(e.message);
                 } finally {
@@ -362,6 +427,38 @@ export function DeviceDialog({ Modal, onClose, notify }) {
               {label}
             </button>
           ))}
+        </div>
+        <div className="notice">
+          <HardDrive size={17} />
+          <p>
+            {device?.linked
+              ? `Linked folder: ${device.uri}`
+              : "No phone folder linked to this workspace."}
+            <br />
+            Folder and file imports preserve original binary bytes. Text editing
+            supports UTF-8 under 512 KB; binary/large files show metadata, not a
+            fake text conversion. Imports create a new workspace. Limits: 16
+            MB/file, 256 MB/project, 5,000 entries. Credential paths and
+            generated/dependency directories are excluded.
+          </p>
+        </div>
+        <div className="howto">
+          <span className="section-eyebrow">
+            BUILT-IN EXECUTION — NO TERMUX REQUIRED
+          </span>
+          <p>
+            Use Run command → Built-in Android shell for sh scripts and system
+            tools such as ls, find, grep and sed (availability varies by Android
+            version). Changes return for review. This is not Linux, and
+            Node/Python/Git are not installed. No arbitrary desktop executable
+            compatibility is promised.
+          </p>
+          <p>
+            Sync is explicit and one-way for changed/new files. Reopen the phone
+            folder into a new working copy to pull phone-side changes. No
+            deletions are propagated. Export a backup before reconciling
+            conflicts or refreshing.
+          </p>
         </div>
         <div className="howto">
           <span className="section-eyebrow">OPTIONAL TERMUX SETUP</span>

@@ -231,7 +231,21 @@ test("Android UI uses the native bridge without a Node server API", async ({
               termux: true,
             },
           };
-        else if (route === "/api/files" || route === "/api/jobs") body = [];
+        else if (route === "/api/device/status")
+          body = { linked: true, uri: "content://test/tree/project" };
+        else if (route.startsWith("/api/device/") && method === "POST")
+          body = { pending: true };
+        else if (route === "/api/files")
+          body = [{ name: "image.png", path: "image.png", type: "file" }];
+        else if (route === "/api/file?path=image.png")
+          body = {
+            path: "image.png",
+            content: "",
+            binary: true,
+            size: 1024,
+            notice: "Binary files cannot be edited.",
+          };
+        else if (route === "/api/jobs") body = [];
         else body = { error: `Unexpected native mock route ${route}` };
         setTimeout(
           () =>
@@ -245,10 +259,24 @@ test("Android UI uses the native bridge without a Node server API", async ({
   await expect(page.locator(".topbar-center")).toContainText(
     "On-device workspace",
   );
-  await page.getByRole("button", { name: /Optional Termux tools/ }).click();
+  await page
+    .getByRole("button", { name: /Phone files & built-in tools/ })
+    .click();
   await expect(page.getByRole("dialog")).toContainText(
-    "Your projects live in Forge’s private on-device storage",
+    "Open a phone folder using Android’s picker",
   );
+  await expect(
+    page.getByRole("button", { name: "Open phone folder", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Sync to phone folder", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole("button", {
+      name: "Import files (any format)",
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.getByRole("button", { name: /Use the Claude app/ }).click();
   await expect(page.getByRole("dialog")).toContainText(
@@ -257,5 +285,19 @@ test("Android UI uses the native bridge without a Node server API", async ({
   await expect(
     page.getByRole("button", { name: "Claude via MCP", exact: true }),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Explore workspace", exact: true })
+    .click();
+  await page.getByTitle("image.png", { exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Asset preserved, not converted." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: /Edit image.png/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Run command", exact: true }).click();
+  await expect(page.getByLabel("Execution engine")).toHaveValue("native");
+  await expect(page.getByRole("dialog")).toContainText("No Node, Python, Git");
   expect(apiRequests).toEqual([]);
 });

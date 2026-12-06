@@ -791,8 +791,13 @@ function App() {
       setOriginal("");
       start();
     };
+    const deviceResult = (e) => notify(e.detail);
     window.addEventListener("forge:workspace", changed);
-    return () => window.removeEventListener("forge:workspace", changed);
+    window.addEventListener("forge:device-result", deviceResult);
+    return () => {
+      window.removeEventListener("forge:workspace", changed);
+      window.removeEventListener("forge:device-result", deviceResult);
+    };
   }, []);
   useEffect(() => {
     if (toast) {
@@ -865,7 +870,7 @@ function App() {
     return () => window.removeEventListener("beforeunload", before);
   }, [dirty, running]);
   const save = useCallback(async () => {
-    if (!file || saving || running) return;
+    if (!file || file.binary || saving || running) return;
     setSaving(true);
     try {
       await api("/file", {
@@ -920,7 +925,12 @@ function App() {
       const data = await api(`/file?path=${encodeURIComponent(node.path)}`);
       if (sequence !== openSequence.current) return;
       setMobilePane("code");
-      setFile(node);
+      setFile({
+        ...node,
+        binary: data.binary || false,
+        size: data.size,
+        notice: data.notice,
+      });
       setText(data.content);
       setOriginal(data.content);
       setTabs((prev) =>
@@ -1115,13 +1125,13 @@ function App() {
             </div>
             <h3>
               {boot?.runtime === "android" && c.id === "cli"
-                ? "Optional Termux tools"
+                ? "Phone files & built-in tools"
                 : c.label}
               <ArrowUpRight size={17} />
             </h3>
             <p>
               {boot?.runtime === "android" && c.id === "cli"
-                ? "Run approved commands on a project snapshot. Install Termux separately; no desktop agent compatibility is assumed."
+                ? "Open a phone folder, import mixed assets, and run the built-in Android shell. Termux is optional, not required."
                 : boot?.runtime === "android" && c.id === "local"
                   ? "Connect an already-running loopback model endpoint. An offline model engine is not bundled with this app."
                   : c.description}
@@ -1269,7 +1279,9 @@ function App() {
             <button
               className="icon-button"
               aria-label="Open workspace settings"
-              onClick={() => setModal("folder")}
+              onClick={() =>
+                setModal(boot?.runtime === "android" ? "device" : "folder")
+              }
             >
               <ChevronDown size={15} />
             </button>
@@ -1324,7 +1336,9 @@ function App() {
             <button
               className="icon-button"
               title="Open folder"
-              onClick={() => setModal("folder")}
+              onClick={() =>
+                setModal(boot?.runtime === "android" ? "device" : "folder")
+              }
             >
               <Plus size={14} />
             </button>
@@ -1808,7 +1822,11 @@ function App() {
                     <button
                       className="icon-button"
                       title="Open folder"
-                      onClick={() => setModal("folder")}
+                      onClick={() =>
+                        setModal(
+                          boot?.runtime === "android" ? "device" : "folder",
+                        )
+                      }
                       disabled={running}
                     >
                       <FolderOpen size={14} />
@@ -1933,43 +1951,71 @@ function App() {
                         </button>
                       </div>
                     </div>
-                    <div className="code-editor">
-                      <div
-                        className="line-numbers"
-                        aria-hidden="true"
-                        id="line-numbers"
-                      >
-                        {text.split("\n").map((_, i) => (
-                          <div key={i}>{i + 1}</div>
-                        ))}
+                    {file.binary ? (
+                      <div className="editor-empty">
+                        <FileCode2 size={36} />
+                        <h2>Asset preserved, not converted.</h2>
+                        <p>
+                          <strong>{file.path}</strong> ·{" "}
+                          {Number(file.size || 0).toLocaleString()} bytes
+                        </p>
+                        <p>
+                          {file.notice ||
+                            "This file is not editable UTF-8 text."}
+                        </p>
+                        <p>
+                          Original bytes stay in the project and are included in
+                          ZIP export and phone-folder sync. Images, PDFs, office
+                          files and archives are assets—not text editors or
+                          built-in document viewers.
+                        </p>
+                        <button
+                          className="button secondary"
+                          onClick={() => setModal("device")}
+                        >
+                          <HardDrive size={15} />
+                          Device tools / export
+                        </button>
                       </div>
-                      <textarea
-                        aria-label={`Edit ${file.path}`}
-                        spellCheck="false"
-                        value={text}
-                        disabled={loadingFile || running}
-                        onChange={(e) => setText(e.target.value)}
-                        onScroll={(e) => {
-                          document.getElementById("line-numbers").scrollTop =
-                            e.currentTarget.scrollTop;
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Tab") {
-                            e.preventDefault();
-                            const el = e.currentTarget;
-                            const start = el.selectionStart;
-                            const end = el.selectionEnd;
-                            setText(
-                              (prev) =>
-                                prev.slice(0, start) + "  " + prev.slice(end),
-                            );
-                            requestAnimationFrame(() => {
-                              el.selectionStart = el.selectionEnd = start + 2;
-                            });
-                          }
-                        }}
-                      />
-                    </div>
+                    ) : (
+                      <div className="code-editor">
+                        <div
+                          className="line-numbers"
+                          aria-hidden="true"
+                          id="line-numbers"
+                        >
+                          {text.split("\n").map((_, i) => (
+                            <div key={i}>{i + 1}</div>
+                          ))}
+                        </div>
+                        <textarea
+                          aria-label={`Edit ${file.path}`}
+                          spellCheck="false"
+                          value={text}
+                          disabled={loadingFile || running}
+                          onChange={(e) => setText(e.target.value)}
+                          onScroll={(e) => {
+                            document.getElementById("line-numbers").scrollTop =
+                              e.currentTarget.scrollTop;
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Tab") {
+                              e.preventDefault();
+                              const el = e.currentTarget;
+                              const start = el.selectionStart;
+                              const end = el.selectionEnd;
+                              setText(
+                                (prev) =>
+                                  prev.slice(0, start) + "  " + prev.slice(end),
+                              );
+                              requestAnimationFrame(() => {
+                                el.selectionStart = el.selectionEnd = start + 2;
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="editor-empty">
@@ -2047,7 +2093,9 @@ function App() {
                   </button>
                   <span>
                     {file
-                      ? `${text.split("\n").length} lines · UTF-8`
+                      ? file.binary
+                        ? `${Number(file.size || 0).toLocaleString()} bytes · preserved asset`
+                        : `${text.split("\n").length} lines · UTF-8`
                       : "Ready when you are"}
                   </span>
                 </div>
@@ -2320,7 +2368,11 @@ function App() {
             <span className="green-dot" /> Engine connected
           </span>
           <span className="status-divider" />
-          <button onClick={() => setModal("folder")}>
+          <button
+            onClick={() =>
+              setModal(boot?.runtime === "android" ? "device" : "folder")
+            }
+          >
             <Folder size={11} />
             {boot.name}
           </button>
@@ -2399,6 +2451,7 @@ function App() {
       )}
       {modal === "device" && (
         <DeviceDialog
+          dirty={dirty}
           Modal={Modal}
           onClose={() => setModal(null)}
           notify={notify}
@@ -2734,7 +2787,7 @@ function App() {
             <button
               className="button secondary"
               onClick={() => {
-                setModal("folder");
+                setModal(boot?.runtime === "android" ? "device" : "folder");
               }}
             >
               Change workspace folder <FolderOpen size={14} />

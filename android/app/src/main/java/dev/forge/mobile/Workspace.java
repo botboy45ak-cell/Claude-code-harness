@@ -92,7 +92,49 @@ final class Workspace {
     byte[] bytes = bounded(new FileInputStream(file), LIMIT);
     for (byte b : bytes)
       if (b == 0) throw new J.ApiError(400, "Binary files cannot be edited.");
-    return new String(bytes, StandardCharsets.UTF_8);
+    try {
+      return StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        .decode(java.nio.ByteBuffer.wrap(bytes))
+        .toString();
+    } catch (java.nio.charset.CharacterCodingException error) {
+      throw new J.ApiError(
+        400,
+        "This is not UTF-8 text. The original bytes are preserved; use an appropriate external editor."
+      );
+    }
+  }
+
+  JSONObject view(String name) throws Exception {
+    File file = safe(name);
+    if (!file.isFile()) throw new J.ApiError(404, "File not found.");
+    try {
+      return J.obj(
+        "path",
+        name,
+        "content",
+        read(name),
+        "binary",
+        false,
+        "size",
+        file.length()
+      );
+    } catch (J.ApiError error) {
+      if (error.status != 400) throw error;
+      return J.obj(
+        "path",
+        name,
+        "content",
+        "",
+        "binary",
+        true,
+        "size",
+        file.length(),
+        "notice",
+        error.getMessage()
+      );
+    }
   }
 
   String original(String name) throws Exception {
@@ -249,15 +291,15 @@ final class Workspace {
       int total = 0,
         count = 0;
       while ((entry = zip.getNextEntry()) != null) {
-        if (++count > 1000) throw new IOException(
+        if (++count > PhoneProjects.MAX_FILES) throw new IOException(
           "ZIP contains too many entries."
         );
         if (entry.isDirectory()) continue;
         File file = safe(entry.getName());
-        byte[] bytes = readEntry(zip, LIMIT);
+        byte[] bytes = readEntry(zip, PhoneProjects.MAX_FILE);
         total += bytes.length;
-        if (total > 20 * 1024 * 1024) throw new IOException(
-          "ZIP exceeds the 20 MB import limit."
+        if (total > PhoneProjects.MAX_TOTAL) throw new IOException(
+          "ZIP exceeds the 256 MB import limit."
         );
         File parent = file.getParentFile();
         if (!parent.exists() && !parent.mkdirs()) throw new IOException(

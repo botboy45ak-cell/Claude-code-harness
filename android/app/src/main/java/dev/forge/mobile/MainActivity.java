@@ -172,7 +172,23 @@ public final class MainActivity extends Activity {
           JSONObject body = new JSONObject(raw);
           ForgeEngine engine = ForgeEngine.get(MainActivity.this);
           if (path.equals("/api/commands") && method.equals("POST")) {
-            respond(id, 200, TermuxRunner.launch(MainActivity.this, body));
+            respond(
+              id,
+              200,
+              body.optString("runner", "native").equals("termux")
+                ? TermuxRunner.launch(MainActivity.this, body)
+                : NativeCommandRunner.launch(MainActivity.this, body)
+            );
+            return;
+          }
+          if (path.equals("/api/device/status") && method.equals("GET")) {
+            synchronized (engine) {
+              respond(
+                id,
+                200,
+                new PhoneProjects(MainActivity.this).status(engine.workspace)
+              );
+            }
             return;
           }
           if (path.startsWith("/api/device/") && method.equals("POST")) {
@@ -192,6 +208,57 @@ public final class MainActivity extends Activity {
               409,
               "Stop the active task before importing or exporting."
             );
+            if (path.equals("/api/device/folder")) {
+              runOnUiThread(() ->
+                startActivityForResult(
+                  new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                      Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                      Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION |
+                      Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                  ),
+                  104
+                )
+              );
+              respond(id, 200, J.obj("pending", true));
+              return;
+            }
+            if (path.equals("/api/device/files")) {
+              runOnUiThread(() ->
+                startActivityForResult(
+                  new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("*/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                  103
+                )
+              );
+              respond(id, 200, J.obj("pending", true));
+              return;
+            }
+            if (path.equals("/api/device/sync")) {
+              if (!body.optBoolean("approved")) throw new J.ApiError(
+                403,
+                "Approve syncing changes to the phone folder."
+              );
+              respond(id, 200, J.obj("pending", true));
+              try {
+                synchronized (engine) {
+                  if (engine.busy()) throw new IOException(
+                    "Stop the active task before syncing."
+                  );
+                  deviceResult(
+                    new PhoneProjects(MainActivity.this)
+                      .sync(engine.workspace)
+                      .getString("message"),
+                    false
+                  );
+                }
+              } catch (Exception error) {
+                deviceResult(error.getMessage(), false);
+              }
+              return;
+            }
             if (path.equals("/api/device/import")) {
               runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -237,7 +304,11 @@ public final class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
-    if (result != RESULT_OK || data == null || data.getData() == null) return;
+    if (
+      result != RESULT_OK ||
+      data == null ||
+      (data.getData() == null && data.getClipData() == null)
+    ) return;
     Uri uri = data.getData();
     io.execute(() -> {
       try {
@@ -246,7 +317,21 @@ public final class MainActivity extends Activity {
           if (engine.busy()) throw new Exception(
             "A task started while the picker was open. Stop it and retry."
           );
-          if (request == 101) {
+          if (request == 104) {
+            int flags =
+              data.getFlags() &
+              (Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (
+              (flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0
+            ) throw new IOException("Read access is required.");
+            getContentResolver().takePersistableUriPermission(uri, flags);
+            new PhoneProjects(this).open(engine.workspace, uri);
+            engine.rememberWorkspace();
+          } else if (request == 103) {
+            importDocuments(engine, data);
+            engine.rememberWorkspace();
+          } else if (request == 101) {
             InputStream input = getContentResolver().openInputStream(uri);
             if (input == null) throw new IOException("Cannot open this ZIP.");
             engine.workspace.importZip(input);
@@ -259,25 +344,98 @@ public final class MainActivity extends Activity {
             engine.workspace.exportZip(output);
           }
         }
-        runOnUiThread(() -> {
-          Toast.makeText(
-            this,
-            request == 101
-              ? "Project imported on this device"
-              : "Project exported",
-            Toast.LENGTH_LONG
-          ).show();
-          web.evaluateJavascript(
-            "window.dispatchEvent(new Event('forge:workspace'))",
-            null
-          );
-        });
+        deviceResult(
+          request == 104
+            ? "Phone folder opened as a working copy. Use Sync to phone folder to write changes back."
+            : request == 102
+              ? "Project exported"
+              : "Files imported on this device",
+          request != 102
+        );
       } catch (Exception e) {
         runOnUiThread(() ->
           Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()
         );
       }
     });
+  }
+
+  private void deviceResult(String message, boolean workspaceChanged) {
+    runOnUiThread(() -> {
+      Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+      if (web != null) web.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('forge:device-result',{detail:" +
+          JSONObject.quote(
+            message == null ? "Device operation finished" : message
+          ) +
+          "}));" +
+          (workspaceChanged
+            ? "window.dispatchEvent(new Event('forge:workspace'))"
+            : ""),
+        null
+      );
+    });
+  }
+
+  private void importDocuments(
+    ForgeEngine engine,
+    Intent data
+  ) throws Exception {
+    File previous = engine.workspace.root;
+    File imported = new File(
+      engine.workspace.projects,
+      "files-" + java.util.UUID.randomUUID()
+    );
+    if (!imported.mkdirs()) throw new IOException(
+      "Cannot create import folder."
+    );
+    engine.workspace.root = imported;
+    try {
+      java.util.List<Uri> documents = new java.util.ArrayList<>();
+      if (data.getClipData() != null) {
+        if (
+          data.getClipData().getItemCount() > PhoneProjects.MAX_FILES
+        ) throw new IOException("Too many files.");
+        for (
+          int i = 0;
+          i < data.getClipData().getItemCount();
+          i++
+        ) documents.add(data.getClipData().getItemAt(i).getUri());
+      } else documents.add(data.getData());
+      long total = 0;
+      for (Uri document : documents) {
+        String name = null;
+        try (
+          android.database.Cursor cursor = getContentResolver().query(
+            document,
+            new String[] { android.provider.OpenableColumns.DISPLAY_NAME },
+            null,
+            null,
+            null
+          )
+        ) {
+          if (cursor != null && cursor.moveToFirst()) name = cursor.getString(
+            0
+          );
+        }
+        PhoneProjects.validateName(name);
+        File target = engine.workspace.safe(name);
+        if (target.exists()) throw new IOException(
+          "Duplicate filename: " + name
+        );
+        InputStream input = getContentResolver().openInputStream(document);
+        if (input == null) throw new IOException("Cannot read " + name);
+        byte[] bytes = Workspace.bounded(input, PhoneProjects.MAX_FILE);
+        if (
+          (total += bytes.length) > PhoneProjects.MAX_TOTAL
+        ) throw new IOException("Import exceeds 256 MB.");
+        java.nio.file.Files.write(target.toPath(), bytes);
+      }
+    } catch (Exception error) {
+      engine.workspace.root = previous;
+      Workspace.deleteTree(imported);
+      throw error;
+    }
   }
 
   @Override

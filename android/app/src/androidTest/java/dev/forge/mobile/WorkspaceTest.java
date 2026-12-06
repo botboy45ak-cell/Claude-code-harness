@@ -82,4 +82,129 @@ public final class WorkspaceTest {
       assertEquals("previous project", workspace.read("retained.txt"));
     }
   }
+
+  @Test
+  public void testMixedBinaryAssetsAndUtf8ArePreserved() throws Exception {
+    byte[] image = new byte[] { (byte) 0x89, 0x50, 0x4e, 0x47, 0, (byte) 0xff };
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+      zip.putNextEntry(new ZipEntry("assets/picture.png"));
+      zip.write(image);
+      zip.closeEntry();
+      zip.putNextEntry(new ZipEntry("src/example.unusual-extension"));
+      zip.write(
+        "hello दुनिया".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+      );
+      zip.closeEntry();
+      zip.putNextEntry(new ZipEntry("document.pdf"));
+      zip.write(new byte[] { '%', 'P', 'D', 'F', 0, (byte) 0xff });
+      zip.closeEntry();
+    }
+    workspace.importZip(new ByteArrayInputStream(bytes.toByteArray()));
+    assertArrayEquals(
+      image,
+      java.nio.file.Files.readAllBytes(
+        workspace.safe("assets/picture.png").toPath()
+      )
+    );
+    assertTrue(workspace.view("assets/picture.png").getBoolean("binary"));
+    assertTrue(workspace.view("document.pdf").getBoolean("binary"));
+    assertEquals(
+      "hello दुनिया",
+      workspace.read("src/example.unusual-extension")
+    );
+    java.nio.file.Files.write(
+      workspace.safe("invalid.txt").toPath(),
+      new byte[] { (byte) 0xc3, 0x28 }
+    );
+    assertTrue(workspace.view("invalid.txt").getBoolean("binary"));
+    byte[] large = new byte[Workspace.LIMIT + 1];
+    java.nio.file.Files.write(workspace.safe("large.dat").toPath(), large);
+    assertTrue(workspace.view("large.dat").getBoolean("binary"));
+    ByteArrayOutputStream exported = new ByteArrayOutputStream();
+    workspace.exportZip(exported);
+    try (
+      ZipInputStream zip = new ZipInputStream(
+        new ByteArrayInputStream(exported.toByteArray())
+      )
+    ) {
+      ZipEntry entry;
+      boolean found = false;
+      while ((entry = zip.getNextEntry()) != null) {
+        if (entry.getName().equals("assets/picture.png")) {
+          assertArrayEquals(image, Workspace.readEntry(zip, 100));
+          found = true;
+        }
+      }
+      assertTrue(found);
+    }
+  }
+
+  @Test
+  public void testPhoneFolderNamesAndSnapshotGuards() throws Exception {
+    for (String name : new String[] { "..", "a/b", "a\\b", "", "." }) {
+      try {
+        PhoneProjects.validateName(name);
+        fail("Unsafe name accepted");
+      } catch (IOException expected) {}
+    }
+    PhoneProjects.validateName("image.webp");
+    workspace.write("src/index.ts", "export const ready = true;");
+    java.util.Map<String, File> files = new java.util.LinkedHashMap<>();
+    PhoneProjects.collect(workspace.root, "", files, 0, new long[] { 0 });
+    assertTrue(files.containsKey("src/index.ts"));
+    assertEquals(64, PhoneProjects.hash(new byte[] { 1, 2, 3 }).length());
+  }
+
+  @Test
+  public void testNativeShellStagesChangesWithoutTermux() throws Exception {
+    ForgeEngine engine = ForgeEngine.get(
+      ApplicationProvider.getApplicationContext()
+    );
+    File previous = engine.workspace.root;
+    String id = null;
+    try {
+      File project = new File(
+        engine.workspace.projects,
+        "native-test-" + System.nanoTime()
+      );
+      engine.workspace.select(project.getPath());
+      engine.workspace.write("input.txt", "original");
+      byte[] binary = new byte[] { 0, 1, (byte) 0xff };
+      java.nio.file.Files.write(
+        engine.workspace.safe("image.bin").toPath(),
+        binary
+      );
+      JSONObject job = engine.newJob(
+        "cat input.txt; printf changed > input.txt; printf new > generated.txt; test -f image.bin",
+        "android-shell",
+        "command"
+      );
+      id = job.getString("id");
+      NativeCommandRunner.run(engine, id);
+      assertEquals(job.toString(), "complete", job.getString("status"));
+      assertEquals(0, job.getInt("exitCode"));
+      assertTrue(job.getString("output").contains("original"));
+      assertEquals("original", engine.workspace.read("input.txt"));
+      assertFalse(engine.workspace.safe("generated.txt").exists());
+      assertArrayEquals(
+        binary,
+        java.nio.file.Files.readAllBytes(
+          engine.workspace.safe("image.bin").toPath()
+        )
+      );
+      assertEquals(2, job.getJSONArray("proposals").length());
+      assertFalse(
+        new File(engine.context.getCacheDir(), "commands/" + id).exists()
+      );
+    } finally {
+      File project = engine.workspace.root;
+      engine.workspace.root = previous;
+      if (!project.equals(previous)) Workspace.deleteTree(project);
+      if (id != null) {
+        engine.jobs.remove(id);
+        engine.saveJobs();
+      }
+    }
+  }
 }
